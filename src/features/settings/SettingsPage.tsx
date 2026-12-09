@@ -19,6 +19,13 @@ import {
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { useAuth } from '@/features/auth/auth-context';
 import { downloadCsvFile } from '@/lib/download';
 import {
@@ -254,18 +261,18 @@ export function SettingsPage() {
         <CardContent className="space-y-4">
           <div className="max-w-xs space-y-1.5">
             <Label htmlFor="csv-period">Período</Label>
-            <select
-              id="csv-period"
-              value={exportPeriodId}
-              onChange={(e) => setExportPeriodId(e.target.value)}
-              className="min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm"
-            >
-              {(data?.periods ?? []).map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
+            <Select value={exportPeriodId} onValueChange={setExportPeriodId}>
+              <SelectTrigger id="csv-period">
+                <SelectValue placeholder="Selecione o período" />
+              </SelectTrigger>
+              <SelectContent>
+                {(data?.periods ?? []).map((p) => (
+                  <SelectItem key={p.id} value={p.id}>
+                    {p.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           <div className="flex flex-col gap-2 sm:flex-row">

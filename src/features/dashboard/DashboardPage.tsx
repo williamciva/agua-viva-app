@@ -38,6 +38,13 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
   calculateLedgerSummary,
   calculateRatePerM3,
   calculateRemainingCents,
@@ -391,29 +398,31 @@ export function DashboardPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       {/* Header + Period Selector */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-xl font-bold tracking-tight sm:text-2xl">Dashboard</h1>
-          <p className="text-sm text-muted-foreground">
-            Transparência comunitária de custos, consumo, tarifa e arrecadação.
+          <h1 className="text-2xl font-semibold tracking-tight">Dashboard</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Resumo mensal de custos, consumo e arrecadação.
           </p>
         </div>
 
-        <select
-          aria-label="Selecionar período do Dashboard"
-          value={resolvedPeriodId}
-          onChange={(e) => setSelectedPeriodId(e.target.value)}
-          className="min-h-11 rounded-lg border border-input bg-card px-3 text-sm font-medium text-foreground shadow-xs"
-        >
-          <option value="all">Visão Acumulada (Todos os meses)</option>
-          {[...(data?.periods ?? [])].reverse().map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.label}
-            </option>
-          ))}
-        </select>
+        <div className="w-full sm:w-64">
+          <Select value={resolvedPeriodId} onValueChange={setSelectedPeriodId}>
+            <SelectTrigger aria-label="Selecionar período do Dashboard">
+              <SelectValue placeholder="Selecionar período" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Visão Acumulada (Todos)</SelectItem>
+              {[...(data?.periods ?? [])].reverse().map((p) => (
+                <SelectItem key={p.id} value={p.id}>
+                  {p.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
       {/* Minhas Unidades Highlight Card */}

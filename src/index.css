@@ -30,49 +30,49 @@
 
 :root {
   color-scheme: light;
-  --background: #f8fafc;
-  --foreground: #0f172a;
+  --background: #f5f6f8;
+  --foreground: #111827;
   --card: #ffffff;
-  --card-foreground: #0f172a;
+  --card-foreground: #111827;
   --popover: #ffffff;
-  --popover-foreground: #0f172a;
-  --primary: #0369a1;
-  --primary-foreground: #f8fafc;
-  --secondary: #e0f2fe;
+  --popover-foreground: #111827;
+  --primary: #0c5f8a;
+  --primary-foreground: #ffffff;
+  --secondary: #eef4f8;
   --secondary-foreground: #0c4a6e;
-  --muted: #f1f5f9;
-  --muted-foreground: #475569;
-  --accent: #e0f2fe;
+  --muted: #eef0f4;
+  --muted-foreground: #5b6472;
+  --accent: #eef4f8;
   --accent-foreground: #0c4a6e;
-  --destructive: #dc2626;
+  --destructive: #c81e1e;
   --destructive-foreground: #ffffff;
-  --border: #e2e8f0;
-  --input: #cbd5e1;
-  --ring: #0284c7;
-  --radius: 0.75rem;
+  --border: #e5e7eb;
+  --input: #d1d5db;
+  --ring: #0c5f8a;
+  --radius: 0.625rem;
 }
 
 .dark {
   color-scheme: dark;
-  --background: #0b1120;
-  --foreground: #f1f5f9;
-  --card: #0f172a;
-  --card-foreground: #f1f5f9;
-  --popover: #0f172a;
-  --popover-foreground: #f1f5f9;
-  --primary: #38bdf8;
-  --primary-foreground: #082f49;
-  --secondary: #1e293b;
-  --secondary-foreground: #e0f2fe;
-  --muted: #1e293b;
-  --muted-foreground: #94a3b8;
+  --background: #0c1017;
+  --foreground: #eceff4;
+  --card: #131924;
+  --card-foreground: #eceff4;
+  --popover: #182030;
+  --popover-foreground: #eceff4;
+  --primary: #2b8be6;
+  --primary-foreground: #ffffff;
+  --secondary: #1b2434;
+  --secondary-foreground: #dbeafe;
+  --muted: #18202f;
+  --muted-foreground: #8f9bb0;
   --accent: #1e293b;
-  --accent-foreground: #e0f2fe;
-  --destructive: #ef4444;
+  --accent-foreground: #f1f5f9;
+  --destructive: #dc2626;
   --destructive-foreground: #ffffff;
-  --border: #1e293b;
-  --input: #334155;
-  --ring: #38bdf8;
+  --border: #222c3e;
+  --input: #2c384e;
+  --ring: #2b8be6;
 }
 
 @layer base {
@@ -94,6 +94,7 @@
       "Segoe UI",
       Roboto,
       sans-serif;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     overflow-x: hidden;
   }
 }

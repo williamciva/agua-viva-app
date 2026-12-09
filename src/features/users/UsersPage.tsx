@@ -20,6 +20,13 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { useAuth } from '@/features/auth/auth-context';
 import type { UserRole } from '@/services/supabase';
 import {
@@ -342,24 +349,28 @@ export function UsersPage() {
 
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                     {isSuperAdmin && !isSelf && (
-                      <select
-                        aria-label={`Papel de ${profile.display_name}`}
-                        value={profile.role}
-                        disabled={isMutating}
-                        onChange={(e) => {
-                          const nextRole = e.target.value as UserRole;
-                          accessMutation.mutate({
-                            profileId: profile.id,
-                            active: profile.active,
-                            role: nextRole,
-                          });
-                        }}
-                        className="min-h-11 rounded-lg border border-input bg-card px-3 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        <option value="user">Usuário</option>
-                        <option value="admin">Admin</option>
-                        <option value="super_admin">Super Admin</option>
-                      </select>
+                      <div className="w-full sm:w-40">
+                        <Select
+                          value={profile.role}
+                          disabled={isMutating}
+                          onValueChange={(value) => {
+                            accessMutation.mutate({
+                              profileId: profile.id,
+                              active: profile.active,
+                              role: value as UserRole,
+                            });
+                          }}
+                        >
+                          <SelectTrigger aria-label={`Papel de ${profile.display_name}`}>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="user">Usuário</SelectItem>
+                            <SelectItem value="admin">Admin</SelectItem>
+                            <SelectItem value="super_admin">Super Admin</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
                     )}
 
                     {(isSuperAdmin || profile.role === 'user') && (

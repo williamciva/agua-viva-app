@@ -15,6 +15,13 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
   buildReadingId,
   calculateReadingConsumption,
   detectAtypicalConsumption,
@@ -603,7 +610,7 @@ export function ReadingsTab({
       )}
 
       {/* Search & Sort bar */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-2">
         <div className="relative">
           <Search
             className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
@@ -618,20 +625,23 @@ export function ReadingsTab({
           />
         </div>
 
-        <select
-          aria-label="Ordenar leituras"
+        <Select
           value={sortBy}
-          onChange={(e) => setSortBy(e.target.value as ReadingsSortBy)}
-          className="min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm"
+          onValueChange={(value) => setSortBy(value as ReadingsSortBy)}
         >
-          <option value="name_asc">Ordenar: Nome (A → Z)</option>
-          <option value="name_desc">Ordenar: Nome (Z → A)</option>
-          <option value="reading_desc">Ordenar: Maior leitura (m³)</option>
-          <option value="reading_asc">Ordenar: Menor leitura (m³)</option>
-          <option value="consumption_desc">Ordenar: Maior consumo (m³)</option>
-          <option value="consumption_asc">Ordenar: Menor consumo (m³)</option>
-          <option value="pending_first">Ordenar: Pendentes primeiro</option>
-        </select>
+          <SelectTrigger aria-label="Ordenar leituras">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="name_asc">Ordenar: Nome (A → Z)</SelectItem>
+            <SelectItem value="name_desc">Ordenar: Nome (Z → A)</SelectItem>
+            <SelectItem value="reading_desc">Ordenar: Maior leitura (m³)</SelectItem>
+            <SelectItem value="reading_asc">Ordenar: Menor leitura (m³)</SelectItem>
+            <SelectItem value="consumption_desc">Ordenar: Maior consumo (m³)</SelectItem>
+            <SelectItem value="consumption_asc">Ordenar: Menor consumo (m³)</SelectItem>
+            <SelectItem value="pending_first">Ordenar: Pendentes primeiro</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
 
       {visibleMembers.map((member) => {

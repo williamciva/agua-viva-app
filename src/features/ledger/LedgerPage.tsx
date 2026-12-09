@@ -31,6 +31,13 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
   buildWhatsAppUrl,
   calculateLedgerSummary,
   calculateRemainingCents,
@@ -309,7 +316,7 @@ export function LedgerPage() {
       return reverseLedgerEntryRpc({
         entryId: reversingEntry.id,
         reason: reverseReason,
-        reopenCharge: reversingEntry.direction === 'debit' && reopenCharge,
+        reopenCharge: reversingEntry.type === 'rateio' && reopenCharge,
       });
     },
     onSuccess: () => {
@@ -477,14 +484,13 @@ export function LedgerPage() {
     isAdmin && activePeriod !== null && !activePeriod.accounting_locked;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-xl font-bold tracking-tight sm:text-2xl">Contabilidade</h1>
-          <p className="text-sm text-muted-foreground">
-            Cobranças de rateio, pagamentos parciais/totais com comprovante, lançamentos manuais e
-            estornos.
+          <h1 className="text-2xl font-semibold tracking-tight">Contabilidade</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Cobranças, baixas, lançamentos manuais e estornos.
           </p>
         </div>
 
@@ -542,60 +548,63 @@ export function LedgerPage() {
       </div>
 
       {/* Filters & Sorting */}
-      <div className="space-y-3">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div className="space-y-1">
+      <div className="space-y-4 rounded-xl border border-border bg-card p-4 sm:p-5">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="space-y-1.5">
             <Label htmlFor="filter-period">Período</Label>
-            <select
-              id="filter-period"
-              value={resolvedPeriodId}
-              onChange={(e) => setSelectedPeriodId(e.target.value)}
-              className="min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm"
-            >
-              <option value="all">Todos os períodos</option>
-              {(data?.periods ?? []).map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.label} {p.accounting_locked ? '(Fechado)' : '(Aberto)'}
-                </option>
-              ))}
-            </select>
+            <Select value={resolvedPeriodId} onValueChange={setSelectedPeriodId}>
+              <SelectTrigger id="filter-period">
+                <SelectValue placeholder="Selecione o período" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todos os períodos</SelectItem>
+                {(data?.periods ?? []).map((p) => (
+                  <SelectItem key={p.id} value={p.id}>
+                    {p.label} {p.accounting_locked ? '· Fechado' : '· Aberto'}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
-          <div className="space-y-1">
+          <div className="space-y-1.5">
             <Label htmlFor="filter-member">Sócio</Label>
-            <select
-              id="filter-member"
-              value={selectedMemberId}
-              onChange={(e) => setSelectedMemberId(e.target.value)}
-              className="min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm"
-            >
-              <option value="all">Todos os sócios</option>
-              {(data?.members ?? []).map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
+            <Select value={selectedMemberId} onValueChange={setSelectedMemberId}>
+              <SelectTrigger id="filter-member">
+                <SelectValue placeholder="Todos os sócios" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todos os sócios</SelectItem>
+                {(data?.members ?? []).map((m) => (
+                  <SelectItem key={m.id} value={m.id}>
+                    {m.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
-          <div className="space-y-1">
+          <div className="space-y-1.5">
             <Label htmlFor="ledger-sort">Ordenar por</Label>
-            <select
-              id="ledger-sort"
+            <Select
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as LedgerSortBy)}
-              className="min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm"
+              onValueChange={(value) => setSortBy(value as LedgerSortBy)}
             >
-              <option value="name_asc">Nome (A → Z)</option>
-              <option value="name_desc">Nome (Z → A)</option>
-              <option value="amount_desc">Maior valor</option>
-              <option value="amount_asc">Menor valor</option>
-              <option value="recent">Mais recentes</option>
-            </select>
+              <SelectTrigger id="ledger-sort">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="name_asc">Nome (A → Z)</SelectItem>
+                <SelectItem value="name_desc">Nome (Z → A)</SelectItem>
+                <SelectItem value="amount_desc">Maior valor</SelectItem>
+                <SelectItem value="amount_asc">Menor valor</SelectItem>
+                <SelectItem value="recent">Mais recentes</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 border-t border-border pt-3.5">
           {(
             [
               { value: 'all', label: 'Todos' },
@@ -619,36 +628,38 @@ export function LedgerPage() {
       </div>
 
       {/* Summary KPIs */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Card>
-          <CardContent className="p-4">
-            <p className="text-xs text-muted-foreground">Total Faturado</p>
-            <p className="mt-1 text-lg font-bold">{formatCurrencyBrl(summary.totalBilledCents)}</p>
+          <CardContent className="p-5">
+            <p className="text-xs font-medium text-muted-foreground">Total Faturado</p>
+            <p className="mt-1.5 text-xl font-semibold tabular-nums">
+              {formatCurrencyBrl(summary.totalBilledCents)}
+            </p>
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="p-4">
-            <p className="text-xs text-muted-foreground">Arrecadado</p>
-            <p className="mt-1 text-lg font-bold text-emerald-700">
+          <CardContent className="p-5">
+            <p className="text-xs font-medium text-muted-foreground">Arrecadado</p>
+            <p className="mt-1.5 text-xl font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
               {formatCurrencyBrl(summary.totalPaidCents)}
             </p>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="mt-1 text-xs text-muted-foreground">
               {summary.collectionRatePercent.toFixed(1)}% quitado
             </p>
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="p-4">
-            <p className="text-xs text-muted-foreground">Em Aberto</p>
-            <p className="mt-1 text-lg font-bold text-amber-700">
+          <CardContent className="p-5">
+            <p className="text-xs font-medium text-muted-foreground">Em Aberto</p>
+            <p className="mt-1.5 text-xl font-semibold tabular-nums text-amber-600 dark:text-amber-400">
               {formatCurrencyBrl(summary.totalOpenCents)}
             </p>
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="p-4">
-            <p className="text-xs text-muted-foreground">Vencido</p>
-            <p className="mt-1 text-lg font-bold text-destructive">
+          <CardContent className="p-5">
+            <p className="text-xs font-medium text-muted-foreground">Vencido</p>
+            <p className="mt-1.5 text-xl font-semibold tabular-nums text-destructive">
               {formatCurrencyBrl(summary.totalOverdueCents)}
             </p>
           </CardContent>
@@ -780,42 +791,43 @@ export function LedgerPage() {
               }}
               className="grid grid-cols-1 gap-3 sm:grid-cols-2"
             >
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <Label htmlFor="manual-member" required>
                   Sócio
                 </Label>
-                <select
-                  id="manual-member"
-                  required
-                  value={manualMemberId}
-                  onChange={(e) => setManualMemberId(e.target.value)}
-                  className="min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm"
-                >
-                  {(data?.members ?? []).map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name}
-                    </option>
-                  ))}
-                </select>
+                <Select value={manualMemberId} onValueChange={setManualMemberId}>
+                  <SelectTrigger id="manual-member">
+                    <SelectValue placeholder="Selecione o sócio" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(data?.members ?? []).map((m) => (
+                      <SelectItem key={m.id} value={m.id}>
+                        {m.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <Label htmlFor="manual-type" required>
                   Tipo
                 </Label>
-                <select
-                  id="manual-type"
-                  required
+                <Select
                   value={manualType}
-                  onChange={(e) =>
-                    setManualType(e.target.value as Exclude<LedgerEntryType, 'rateio' | 'reversal'>)
+                  onValueChange={(value) =>
+                    setManualType(value as Exclude<LedgerEntryType, 'rateio' | 'reversal'>)
                   }
-                  className="min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm"
                 >
-                  <option value="manual_debit">Débito manual (cobrança extra)</option>
-                  <option value="manual_credit">Crédito manual (reembolso/adiantamento)</option>
-                  <option value="adjustment">Ajuste de saldo</option>
-                </select>
+                  <SelectTrigger id="manual-type">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="manual_debit">Débito manual (cobrança extra)</SelectItem>
+                    <SelectItem value="manual_credit">Crédito manual (reembolso)</SelectItem>
+                    <SelectItem value="adjustment">Ajuste de saldo</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="space-y-1">
@@ -918,19 +930,22 @@ export function LedgerPage() {
               />
             </div>
 
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <Label htmlFor="pay-method">Forma de pagamento</Label>
-              <select
-                id="pay-method"
+              <Select
                 value={payMethod}
-                onChange={(e) => setPayMethod(e.target.value as PaymentMethod)}
-                className="min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm"
+                onValueChange={(value) => setPayMethod(value as PaymentMethod)}
               >
-                <option value="pix">PIX</option>
-                <option value="cash">Dinheiro</option>
-                <option value="transfer">Transferência</option>
-                <option value="other">Outro</option>
-              </select>
+                <SelectTrigger id="pay-method">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="pix">PIX</SelectItem>
+                  <SelectItem value="cash">Dinheiro</SelectItem>
+                  <SelectItem value="transfer">Transferência</SelectItem>
+                  <SelectItem value="other">Outro</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
 
             <div className="space-y-1">
@@ -1054,8 +1069,8 @@ export function LedgerPage() {
               />
             </div>
 
-            {reversingEntry.direction === 'debit' && (
-              <label className="flex min-h-11 items-start gap-2.5 rounded-lg border border-border bg-muted/40 p-3 text-sm cursor-pointer">
+            {reversingEntry.type === 'rateio' && (
+              <label className="flex min-h-11 items-start gap-2.5 rounded-lg border border-border bg-muted/40 p-3.5 text-sm cursor-pointer">
                 <input
                   type="checkbox"
                   checked={reopenCharge}
@@ -1064,12 +1079,11 @@ export function LedgerPage() {
                 />
                 <span>
                   <strong className="block font-medium text-foreground">
-                    Reabrir cobrança em aberto ({formatCurrencyBrl(reversingEntry.amount_cents)})
+                    Reabrir cobrança de rateio em aberto ({formatCurrencyBrl(reversingEntry.amount_cents)})
                   </strong>
                   <span className="text-xs text-muted-foreground">
-                    Cria automaticamente um novo débito pendente com o mesmo valor e vencimento (
-                    {formatDatePtBr(reversingEntry.due_date)}). Desmarque apenas se quiser cancelar
-                    a cobrança de vez.
+                    Gera um novo débito pendente com o mesmo valor e vencimento (
+                    {formatDatePtBr(reversingEntry.due_date)}).
                   </span>
                 </span>
               </label>
@@ -1144,15 +1158,13 @@ export function LedgerPage() {
 
             return (
               <Card key={entry.id}>
-                <CardContent className="space-y-3 p-4">
+                <CardContent className="space-y-3.5 p-5">
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                     <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="font-semibold text-foreground">
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <p className="text-base font-semibold text-foreground">
                           {member?.name ?? entry.member_id}
                         </p>
-                        <Badge variant="outline">{period?.label ?? entry.period_id}</Badge>
-                        <Badge variant="outline">{getLedgerEntryTypeLabel(entry.type)}</Badge>
                         {entry.type === 'reversal' || entry.direction === 'credit' ? (
                           <Badge variant="outline">Aplicado</Badge>
                         ) : (
@@ -1176,16 +1188,19 @@ export function LedgerPage() {
                         )}
                       </div>
                       <p className="text-xs text-muted-foreground">
-                        Vencimento: {formatDatePtBr(entry.due_date)}
-                        {entry.reason ? ` • ${entry.reason}` : ''}
+                        {period?.label ?? entry.period_id} · {getLedgerEntryTypeLabel(entry.type)} ·
+                        Venc. {formatDatePtBr(entry.due_date)}
+                        {entry.reason ? ` · ${entry.reason}` : ''}
                       </p>
                     </div>
 
                     <div className="text-left sm:text-right">
-                      <p className="text-base font-bold">{formatCurrencyBrl(entry.amount_cents)}</p>
+                      <p className="text-lg font-semibold tabular-nums">
+                        {formatCurrencyBrl(entry.amount_cents)}
+                      </p>
                       {entry.paid_cents > 0 && remainingCents > 0 && (
-                        <p className="text-xs text-amber-700">
-                          Pago: {formatCurrencyBrl(entry.paid_cents)} • Saldo:{' '}
+                        <p className="text-xs tabular-nums text-amber-600 dark:text-amber-400">
+                          Pago {formatCurrencyBrl(entry.paid_cents)} · Saldo{' '}
                           {formatCurrencyBrl(remainingCents)}
                         </p>
                       )}
@@ -1294,7 +1309,7 @@ export function LedgerPage() {
                           setCancellingEntry(null);
                           setReversingEntry(entry);
                           setReverseReason('');
-                          setReopenCharge(true);
+                          setReopenCharge(entry.type === 'rateio');
                         }}
                       >
                         <RotateCcw className="size-4" />

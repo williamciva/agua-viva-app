@@ -14,6 +14,13 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
   formatCurrencyBrl,
   getCostCategoryLabel,
   parseReaisInputToCents,
@@ -139,22 +146,24 @@ export function CostsTab({
               }}
               className="grid grid-cols-1 gap-3 sm:grid-cols-4"
             >
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <Label htmlFor="cost-category" required>
                   Categoria
                 </Label>
-                <select
-                  id="cost-category"
-                  required
+                <Select
                   value={category}
-                  onChange={(e) => setCategory(e.target.value as CostCategory)}
-                  className="min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm"
+                  onValueChange={(value) => setCategory(value as CostCategory)}
                 >
-                  <option value="electricity">Eletricidade</option>
-                  <option value="maintenance">Manutenção</option>
-                  <option value="operational">Operacional</option>
-                  <option value="other">Outros</option>
-                </select>
+                  <SelectTrigger id="cost-category">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="electricity">Eletricidade</SelectItem>
+                    <SelectItem value="maintenance">Manutenção</SelectItem>
+                    <SelectItem value="operational">Operacional</SelectItem>
+                    <SelectItem value="other">Outros</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="space-y-1 sm:col-span-2">

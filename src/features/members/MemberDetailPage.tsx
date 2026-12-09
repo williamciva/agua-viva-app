@@ -26,6 +26,13 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
   calculateRemainingCents,
   computeLedgerStatus,
   formatCurrencyBrl,
@@ -191,14 +198,22 @@ export function MemberDetailPage() {
                 <Label htmlFor="edit-type" required>
                   Tipo
                 </Label>
-                <select
-                  id="edit-type"
-                  className="min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm"
-                  {...form.register('type')}
+                <Select
+                  value={form.watch('type')}
+                  onValueChange={(value) =>
+                    form.setValue('type', value as 'residential' | 'community', {
+                      shouldValidate: true,
+                    })
+                  }
                 >
-                  <option value="residential">Residencial</option>
-                  <option value="community">Comunitária</option>
-                </select>
+                  <SelectTrigger id="edit-type">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="residential">Residencial</SelectItem>
+                    <SelectItem value="community">Comunitária</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="edit-phone">WhatsApp</Label>

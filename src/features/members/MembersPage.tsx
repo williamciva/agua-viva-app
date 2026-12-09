@@ -25,6 +25,13 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
   formatCurrencyBrl,
   formatM3,
   formatPeriodLabel,
@@ -149,14 +156,22 @@ export function MembersPage() {
                 <Label htmlFor="member-type" required>
                   Tipo de unidade
                 </Label>
-                <select
-                  id="member-type"
-                  className="min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm"
-                  {...form.register('type')}
+                <Select
+                  value={form.watch('type')}
+                  onValueChange={(value) =>
+                    form.setValue('type', value as 'residential' | 'community', {
+                      shouldValidate: true,
+                    })
+                  }
                 >
-                  <option value="residential">Residencial</option>
-                  <option value="community">Comunitária / Pública</option>
-                </select>
+                  <SelectTrigger id="member-type">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="residential">Residencial</SelectItem>
+                    <SelectItem value="community">Comunitária / Pública</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="space-y-1.5">

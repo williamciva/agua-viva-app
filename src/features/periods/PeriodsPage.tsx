@@ -25,6 +25,13 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
   formatCurrencyBrl,
   formatDatePtBr,
   formatM3,
@@ -150,14 +157,22 @@ export function PeriodsPage() {
                 <Label htmlFor="period-kind" required>
                   Tipo de período
                 </Label>
-                <select
-                  id="period-kind"
-                  className="min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm"
-                  {...form.register('kind')}
+                <Select
+                  value={form.watch('kind')}
+                  onValueChange={(value) =>
+                    form.setValue('kind', value as 'regular' | 'baseline', {
+                      shouldValidate: true,
+                    })
+                  }
                 >
-                  <option value="regular">Regular (com rateio)</option>
-                  <option value="baseline">Marco zero / Baseline (sem rateio)</option>
-                </select>
+                  <SelectTrigger id="period-kind">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="regular">Regular (com rateio)</SelectItem>
+                    <SelectItem value="baseline">Marco zero / Baseline (sem rateio)</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="space-y-1.5">
