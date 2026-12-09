@@ -360,11 +360,27 @@ export function MemberDetailPage() {
               );
               const remaining = calculateRemainingCents(entry.amount_cents, entry.paid_cents);
               const entryReversals = reversalsByRelatedId.get(entry.id) ?? [];
+              const isReversed =
+                entry.type === 'reversal' ||
+                entryReversals.length > 0 ||
+                (computedStatus === 'cancelled' && entry.paid_cents > 0);
+              const isExtra =
+                entry.type === 'manual_debit' ||
+                entry.type === 'manual_credit' ||
+                entry.type === 'adjustment';
 
               return (
                 <div
                   key={entry.id}
-                  className="space-y-2 rounded-lg border border-border p-3.5"
+                  className={`space-y-2 rounded-lg border border-border p-3.5 ${
+                    isReversed
+                      ? 'border-l-4 border-l-amber-500 bg-amber-50/30 dark:bg-amber-950/15'
+                      : isExtra
+                        ? entry.direction === 'credit'
+                          ? 'border-l-4 border-l-emerald-500 bg-emerald-50/25 dark:bg-emerald-950/15'
+                          : 'border-l-4 border-l-sky-500 bg-sky-50/30 dark:bg-sky-950/20'
+                        : ''
+                  }`}
                 >
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                     <div className="space-y-0.5">
@@ -372,7 +388,20 @@ export function MemberDetailPage() {
                         <span className="font-medium text-foreground">
                           {formatPeriodLabel(entry.period_id)}
                         </span>
-                        <Badge variant="outline">{getLedgerEntryTypeLabel(entry.type)}</Badge>
+                        {isExtra ? (
+                          <Badge
+                            variant="outline"
+                            className={
+                              entry.direction === 'credit'
+                                ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                                : 'border-sky-300 bg-sky-50 text-sky-700 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300'
+                            }
+                          >
+                            Extra · {getLedgerEntryTypeLabel(entry.type)}
+                          </Badge>
+                        ) : (
+                          <Badge variant="outline">{getLedgerEntryTypeLabel(entry.type)}</Badge>
+                        )}
                         {entry.type === 'reversal' || entry.direction === 'credit' ? (
                           <Badge variant="outline">Aplicado</Badge>
                         ) : (
@@ -382,7 +411,7 @@ export function MemberDetailPage() {
                                 ? 'success'
                                 : computedStatus === 'overdue'
                                   ? 'destructive'
-                                  : computedStatus === 'partial'
+                                  : computedStatus === 'partial' || isReversed
                                     ? 'warning'
                                     : 'secondary'
                             }

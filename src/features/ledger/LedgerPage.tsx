@@ -1190,15 +1190,48 @@ export function LedgerPage() {
             const whatsappMsg = buildEntryWhatsAppMessage(entry);
             const whatsappHref = buildWhatsAppUrl(whatsappMsg, member?.phone);
 
+            const entryReversals = reversalsByRelatedId.get(entry.id) ?? [];
+            const isReversed =
+              entry.type === 'reversal' ||
+              entryReversals.length > 0 ||
+              (computedStatus === 'cancelled' && entry.paid_cents > 0);
+            const isCancelledUnpaid = computedStatus === 'cancelled' && entry.paid_cents === 0;
+            const isExtra =
+              entry.type === 'manual_debit' ||
+              entry.type === 'manual_credit' ||
+              entry.type === 'adjustment';
+
+            const cardAccentClass = isReversed
+              ? 'border-l-4 border-l-amber-500 bg-amber-50/30 dark:bg-amber-950/15'
+              : isCancelledUnpaid
+                ? 'border-l-4 border-l-slate-400 opacity-80 dark:border-l-slate-600'
+                : isExtra
+                  ? entry.direction === 'credit'
+                    ? 'border-l-4 border-l-emerald-500 bg-emerald-50/25 dark:bg-emerald-950/15'
+                    : 'border-l-4 border-l-sky-500 bg-sky-50/30 dark:bg-sky-950/20'
+                  : undefined;
+
             return (
-              <Card key={entry.id}>
+              <Card key={entry.id} className={cardAccentClass}>
                 <CardContent className="space-y-3.5 p-5">
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                     <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2.5">
+                      <div className="flex flex-wrap items-center gap-2">
                         <p className="text-base font-semibold text-foreground">
                           {member?.name ?? entry.member_id}
                         </p>
+                        {isExtra && (
+                          <Badge
+                            variant="outline"
+                            className={
+                              entry.direction === 'credit'
+                                ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                                : 'border-sky-300 bg-sky-50 text-sky-700 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300'
+                            }
+                          >
+                            Extra · {getLedgerEntryTypeLabel(entry.type)}
+                          </Badge>
+                        )}
                         {entry.type === 'reversal' || entry.direction === 'credit' ? (
                           <Badge variant="outline">Aplicado</Badge>
                         ) : (
@@ -1208,7 +1241,7 @@ export function LedgerPage() {
                                 ? 'success'
                                 : computedStatus === 'overdue'
                                   ? 'destructive'
-                                  : computedStatus === 'partial'
+                                  : computedStatus === 'partial' || isReversed
                                     ? 'warning'
                                     : 'secondary'
                             }
