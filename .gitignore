@@ -1,0 +1,22 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+coverage/
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+serviceAccountKey.json
+*-firebase-adminsdk-*.json
+
+# Firebase cache & debug logs
+.firebase/
+firebase-debug.log*
+firestore-debug.log*
+ui-debug.log*
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db
