@@ -1,0 +1,1138 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  AlertCircle,
+  Check,
+  CheckCircle2,
+  Copy,
+  Download,
+  FileText,
+  Lock,
+  LockOpen,
+  MessageCircle,
+  Paperclip,
+  Plus,
+  RotateCcw,
+  ShieldAlert,
+  Wallet,
+  X,
+} from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { AttachmentLightbox } from '@/components/shared/AttachmentLightbox';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  buildWhatsAppUrl,
+  calculateLedgerSummary,
+  calculateRemainingCents,
+  computeLedgerStatus,
+  exportLedgerCsv,
+  formatCurrencyBrl,
+  formatDatePtBr,
+  formatIndividualChargeMessage,
+  formatMonthlySummaryMessage,
+  formatPeriodLabel,
+  getLedgerEntryTypeLabel,
+  getLedgerStatusLabel,
+  parseReaisInputToCents,
+  type CostCategory,
+} from '@/domain';
+import { useAuth } from '@/features/auth/auth-context';
+import { downloadCsvFile } from '@/lib/download';
+import type { AttachmentRecord } from '@/services/attachments';
+import type { LedgerDirection, LedgerEntryType, PaymentMethod } from '@/services/supabase';
+import {
+  closePeriodAccountingRpc,
+  createManualLedgerEntry,
+  fetchLedgerWorkspace,
+  recordLedgerPaymentWithOptionalReceipt,
+  reverseLedgerEntryRpc,
+  unlockPeriodAccountingRpc,
+  type LedgerEntryRow,
+  type MemberRow,
+  type PeriodRow,
+} from './ledgerService';
+
+type StatusFilter = 'all' | 'open' | 'paid' | 'overdue' | 'cancelled';
+
+export function LedgerPage() {
+  const queryClient = useQueryClient();
+  const { isAdmin, isSuperAdmin, profile } = useAuth();
+  const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
+
+  const { data, isLoading, error } = useQuery({
+    queryKey: ['ledger-workspace'],
+    queryFn: fetchLedgerWorkspace,
+  });
+
+  const [selectedPeriodId, setSelectedPeriodId] = useState<string>('latest');
+  const [selectedMemberId, setSelectedMemberId] = useState<string>('all');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [previewAttachment, setPreviewAttachment] = useState<AttachmentRecord | null>(null);
+
+  // Payment modal/panel state
+  const [payingEntry, setPayingEntry] = useState<LedgerEntryRow | null>(null);
+  const [payAmountInput, setPayAmountInput] = useState('');
+  const [payDate, setPayDate] = useState(todayIso);
+  const [payMethod, setPayMethod] = useState<PaymentMethod>('pix');
+  const [payNote, setPayNote] = useState('');
+  const [payReceiptFile, setPayReceiptFile] = useState<File | null>(null);
+
+  // Reversal panel state
+  const [reversingEntry, setReversingEntry] = useState<LedgerEntryRow | null>(null);
+  const [reverseReason, setReverseReason] = useState('');
+
+  // Manual entry panel state
+  const [showManualForm, setShowManualForm] = useState(false);
+  const [manualMemberId, setManualMemberId] = useState('');
+  const [manualType, setManualType] =
+    useState<Exclude<LedgerEntryType, 'rateio' | 'reversal'>>('manual_debit');
+  const [manualAmountInput, setManualAmountInput] = useState('');
+  const [manualDueDate, setManualDueDate] = useState(todayIso);
+  const [manualReason, setManualReason] = useState('');
+
+  // Super Admin unlock accounting state
+  const [showUnlockAccounting, setShowUnlockAccounting] = useState(false);
+  const [unlockReason, setUnlockReason] = useState('');
+
+  const resolvedPeriodId = useMemo(() => {
+    if (selectedPeriodId !== 'latest') {
+      return selectedPeriodId;
+    }
+    const firstRegular = data?.periods.find((p) => p.kind === 'regular');
+    return firstRegular?.id ?? data?.periods[0]?.id ?? 'all';
+  }, [selectedPeriodId, data?.periods]);
+
+  const periodsById = useMemo(() => {
+    const map = new Map<string, PeriodRow>();
+    for (const p of data?.periods ?? []) {
+      map.set(p.id, p);
+    }
+    return map;
+  }, [data?.periods]);
+
+  const membersById = useMemo(() => {
+    const map = new Map<string, MemberRow>();
+    for (const m of data?.members ?? []) {
+      map.set(m.id, m);
+    }
+    return map;
+  }, [data?.members]);
+
+  const activePeriod = resolvedPeriodId !== 'all' ? (periodsById.get(resolvedPeriodId) ?? null) : null;
+
+  const filteredEntries = useMemo(() => {
+    const list = data?.entries ?? [];
+    return list.filter((entry) => {
+      if (resolvedPeriodId !== 'all' && entry.period_id !== resolvedPeriodId) {
+        return false;
+      }
+      if (selectedMemberId !== 'all' && entry.member_id !== selectedMemberId) {
+        return false;
+      }
+      const computed = computeLedgerStatus(
+        {
+          direction: entry.direction,
+          amountCents: entry.amount_cents,
+          paidCents: entry.paid_cents,
+          dueDate: entry.due_date,
+          status: entry.status,
+        },
+        todayIso,
+      );
+      if (statusFilter === 'open' && !['pending', 'partial', 'overdue'].includes(computed)) {
+        return false;
+      }
+      if (statusFilter === 'paid' && computed !== 'paid') {
+        return false;
+      }
+      if (statusFilter === 'overdue' && computed !== 'overdue') {
+        return false;
+      }
+      if (statusFilter === 'cancelled' && computed !== 'cancelled') {
+        return false;
+      }
+      return true;
+    });
+  }, [data?.entries, resolvedPeriodId, selectedMemberId, statusFilter, todayIso]);
+
+  const summary = useMemo(
+    () =>
+      calculateLedgerSummary(
+        filteredEntries.map((e) => ({
+          direction: e.direction,
+          amountCents: e.amount_cents,
+          paidCents: e.paid_cents,
+          dueDate: e.due_date,
+          status: e.status,
+        })),
+        todayIso,
+      ),
+    [filteredEntries, todayIso],
+  );
+
+  const invalidateAll = () => {
+    void queryClient.invalidateQueries({ queryKey: ['ledger-workspace'] });
+    void queryClient.invalidateQueries({ queryKey: ['periods-list'] });
+    void queryClient.invalidateQueries({ queryKey: ['members-summary'] });
+  };
+
+  const paymentMutation = useMutation({
+    mutationFn: async (params: {
+      readonly entry: LedgerEntryRow;
+      readonly amountCents: number;
+      readonly paidAt: string;
+      readonly method: PaymentMethod | null;
+      readonly note: string | null;
+      readonly receiptFile: File | null;
+    }) => {
+      if (!profile) throw new Error('Perfil não carregado.');
+      return recordLedgerPaymentWithOptionalReceipt({
+        entryId: params.entry.id,
+        periodId: params.entry.period_id,
+        amountCents: params.amountCents,
+        paidAt: params.paidAt,
+        method: params.method,
+        note: params.note,
+        receiptFile: params.receiptFile,
+        uploadedBy: profile.id,
+      });
+    },
+    onSuccess: () => {
+      setActionError(null);
+      setPayingEntry(null);
+      setPayReceiptFile(null);
+      setPayNote('');
+      invalidateAll();
+    },
+    onError: (err) => {
+      setActionError(err instanceof Error ? err.message : 'Erro ao registrar pagamento.');
+    },
+  });
+
+  const manualMutation = useMutation({
+    mutationFn: async () => {
+      if (!profile) throw new Error('Perfil não carregado.');
+      if (!activePeriod) throw new Error('Selecione um período específico para lançar.');
+      if (!manualMemberId) throw new Error('Selecione o sócio.');
+      const amountCents = parseReaisInputToCents(manualAmountInput);
+      if (amountCents === null || amountCents <= 0) {
+        throw new Error('Informe um valor válido maior que R$ 0,00.');
+      }
+      const direction: LedgerDirection = manualType === 'manual_credit' ? 'credit' : 'debit';
+      return createManualLedgerEntry({
+        periodId: activePeriod.id,
+        memberId: manualMemberId,
+        type: manualType,
+        direction,
+        amountCents,
+        dueDate: manualDueDate || activePeriod.due_date,
+        reason: manualReason,
+        createdBy: profile.id,
+      });
+    },
+    onSuccess: () => {
+      setActionError(null);
+      setShowManualForm(false);
+      setManualAmountInput('');
+      setManualReason('');
+      invalidateAll();
+    },
+    onError: (err) => {
+      setActionError(err instanceof Error ? err.message : 'Erro ao criar lançamento.');
+    },
+  });
+
+  const reverseMutation = useMutation({
+    mutationFn: async () => {
+      if (!reversingEntry) throw new Error('Nenhum lançamento selecionado.');
+      return reverseLedgerEntryRpc({
+        entryId: reversingEntry.id,
+        reason: reverseReason,
+      });
+    },
+    onSuccess: () => {
+      setActionError(null);
+      setReversingEntry(null);
+      setReverseReason('');
+      invalidateAll();
+    },
+    onError: (err) => {
+      setActionError(err instanceof Error ? err.message : 'Erro ao estornar.');
+    },
+  });
+
+  const closeAccountingMutation = useMutation({
+    mutationFn: () => closePeriodAccountingRpc(activePeriod!.id),
+    onSuccess: () => {
+      setActionError(null);
+      invalidateAll();
+    },
+    onError: (err) => {
+      setActionError(err instanceof Error ? err.message : 'Erro ao fechar contabilidade.');
+    },
+  });
+
+  const unlockAccountingMutation = useMutation({
+    mutationFn: () =>
+      unlockPeriodAccountingRpc({
+        periodId: activePeriod!.id,
+        reason: unlockReason,
+      }),
+    onSuccess: () => {
+      setActionError(null);
+      setUnlockReason('');
+      setShowUnlockAccounting(false);
+      invalidateAll();
+    },
+    onError: (err) => {
+      setActionError(err instanceof Error ? err.message : 'Erro ao destravar contabilidade.');
+    },
+  });
+
+  const copyText = async (id: string, text: string) => {
+    await navigator.clipboard.writeText(text);
+    setCopiedId(id);
+    setTimeout(() => setCopiedId((curr) => (curr === id ? null : curr)), 2000);
+  };
+
+  const buildEntryWhatsAppMessage = (entry: LedgerEntryRow): string => {
+    const member = membersById.get(entry.member_id);
+    const period = periodsById.get(entry.period_id);
+    const reading = data?.readingsByPeriodMember.get(`${entry.period_id}_${entry.member_id}`);
+    const rateReais =
+      period && period.total_consumption_liters > 0
+        ? (period.total_cost_cents * 10) / period.total_consumption_liters
+        : 0;
+
+    return formatIndividualChargeMessage({
+      associationName: data?.settings?.association_name ?? 'Água Viva Campo Novo',
+      memberName: member?.name ?? entry.member_id,
+      periodLabel: period?.label ?? formatPeriodLabel(entry.period_id),
+      previousReadingLiters: reading?.previous_reading_liters ?? 0,
+      currentReadingLiters: reading?.current_reading_liters ?? 0,
+      consumptionLiters: reading?.consumption_liters ?? 0,
+      ratePerM3Reais: rateReais,
+      amountCents: entry.amount_cents,
+      paidCents: entry.paid_cents,
+      dueDate: entry.due_date,
+      pixKey: data?.settings?.pix_key,
+      pixReceiverName: data?.settings?.pix_receiver_name,
+    });
+  };
+
+  const buildPeriodMonthlySummaryMessage = (): string | null => {
+    if (!activePeriod || !data) return null;
+    const periodCosts = data.costsByPeriod.get(activePeriod.id) ?? [];
+    const costTotals = new Map<CostCategory, number>();
+    for (const c of periodCosts) {
+      costTotals.set(c.category, (costTotals.get(c.category) ?? 0) + c.amount_cents);
+    }
+
+    const rateReais =
+      activePeriod.total_consumption_liters > 0
+        ? (activePeriod.total_cost_cents * 10) / activePeriod.total_consumption_liters
+        : 0;
+
+    const periodEntries = data.entries.filter(
+      (e) => e.period_id === activePeriod.id && e.type === 'rateio' && e.status !== 'cancelled',
+    );
+
+    return formatMonthlySummaryMessage({
+      associationName: data.settings?.association_name ?? 'Água Viva Campo Novo',
+      periodLabel: activePeriod.label,
+      totalCostCents: activePeriod.total_cost_cents,
+      costsByCategory: Array.from(costTotals.entries()).map(([category, amountCents]) => ({
+        category,
+        amountCents,
+      })),
+      totalConsumptionLiters: activePeriod.total_consumption_liters,
+      ratePerM3Reais: rateReais,
+      members: periodEntries.map((entry) => {
+        const member = membersById.get(entry.member_id);
+        const reading = data.readingsByPeriodMember.get(`${entry.period_id}_${entry.member_id}`);
+        return {
+          memberName: member?.name ?? entry.member_id,
+          consumptionLiters: reading?.consumption_liters ?? 0,
+          chargeCents: entry.amount_cents,
+          status: computeLedgerStatus(
+            {
+              direction: entry.direction,
+              amountCents: entry.amount_cents,
+              paidCents: entry.paid_cents,
+              dueDate: entry.due_date,
+              status: entry.status,
+            },
+            todayIso,
+          ),
+        };
+      }),
+    });
+  };
+
+  const handleExportCsv = () => {
+    const csv = exportLedgerCsv(
+      filteredEntries.map((entry) => {
+        const payments = data?.paymentsByEntryId.get(entry.id) ?? [];
+        return {
+          periodLabel: periodsById.get(entry.period_id)?.label ?? formatPeriodLabel(entry.period_id),
+          memberName: membersById.get(entry.member_id)?.name ?? entry.member_id,
+          type: entry.type,
+          description: entry.reason ?? getLedgerEntryTypeLabel(entry.type),
+          amountCents: entry.amount_cents,
+          paidCents: entry.paid_cents,
+          dueDate: entry.due_date,
+          status: computeLedgerStatus(
+            {
+              direction: entry.direction,
+              amountCents: entry.amount_cents,
+              paidCents: entry.paid_cents,
+              dueDate: entry.due_date,
+              status: entry.status,
+            },
+            todayIso,
+          ),
+          lastPaidAt: payments[0]?.paid_at ?? null,
+        };
+      }),
+    );
+    const suffix = activePeriod ? activePeriod.id : 'todos';
+    downloadCsvFile(`contabilidade-${suffix}.csv`, csv);
+  };
+
+  const openPaymentPanel = (entry: LedgerEntryRow) => {
+    const remaining = calculateRemainingCents(entry.amount_cents, entry.paid_cents);
+    setActionError(null);
+    setPayingEntry(entry);
+    setPayAmountInput((remaining / 100).toFixed(2).replace('.', ','));
+    setPayDate(todayIso);
+    setPayMethod('pix');
+    setPayNote('');
+    setPayReceiptFile(null);
+  };
+
+  const canMutateActivePeriod =
+    isAdmin && activePeriod !== null && !activePeriod.accounting_locked;
+
+  return (
+    <div className="space-y-5">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold tracking-tight sm:text-2xl">Contabilidade</h1>
+          <p className="text-sm text-muted-foreground">
+            Cobranças de rateio, pagamentos parciais/totais com comprovante, lançamentos manuais e
+            estornos.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="min-h-11"
+            onClick={handleExportCsv}
+            disabled={filteredEntries.length === 0}
+          >
+            <Download className="size-4" />
+            Exportar CSV
+          </Button>
+
+          {activePeriod && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="min-h-11"
+              onClick={() => {
+                const msg = buildPeriodMonthlySummaryMessage();
+                if (msg) void copyText('monthly-summary', msg);
+              }}
+            >
+              {copiedId === 'monthly-summary' ? (
+                <Check className="size-4 text-emerald-600" />
+              ) : (
+                <MessageCircle className="size-4" />
+              )}
+              {copiedId === 'monthly-summary' ? 'Resumo copiado!' : 'Resumo WhatsApp'}
+            </Button>
+          )}
+
+          {canMutateActivePeriod && (
+            <Button
+              type="button"
+              size="sm"
+              className="min-h-11"
+              onClick={() => {
+                setShowManualForm((v) => !v);
+                setManualDueDate(activePeriod.due_date);
+                if (!manualMemberId && data?.members[0]) {
+                  setManualMemberId(data.members[0].id);
+                }
+              }}
+            >
+              {showManualForm ? <X className="size-4" /> : <Plus className="size-4" />}
+              {showManualForm ? 'Fechar' : 'Lançamento manual'}
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* Filters */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="space-y-1">
+          <Label htmlFor="filter-period">Período</Label>
+          <select
+            id="filter-period"
+            value={resolvedPeriodId}
+            onChange={(e) => setSelectedPeriodId(e.target.value)}
+            className="min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm"
+          >
+            <option value="all">Todos os períodos</option>
+            {(data?.periods ?? []).map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.label} {p.accounting_locked ? '(Fechado)' : '(Aberto)'}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="space-y-1">
+          <Label htmlFor="filter-member">Sócio</Label>
+          <select
+            id="filter-member"
+            value={selectedMemberId}
+            onChange={(e) => setSelectedMemberId(e.target.value)}
+            className="min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm"
+          >
+            <option value="all">Todos os sócios</option>
+            {(data?.members ?? []).map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="space-y-1">
+          <Label htmlFor="filter-status">Situação</Label>
+          <select
+            id="filter-status"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
+            className="min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm"
+          >
+            <option value="all">Todas</option>
+            <option value="open">Em aberto / Parcial / Vencido</option>
+            <option value="paid">Pagos</option>
+            <option value="overdue">Vencidos</option>
+            <option value="cancelled">Estornados</option>
+          </select>
+        </div>
+      </div>
+
+      {/* Summary KPIs */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Card>
+          <CardContent className="p-4">
+            <p className="text-xs text-muted-foreground">Total Faturado</p>
+            <p className="mt-1 text-lg font-bold">{formatCurrencyBrl(summary.totalBilledCents)}</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4">
+            <p className="text-xs text-muted-foreground">Arrecadado</p>
+            <p className="mt-1 text-lg font-bold text-emerald-700">
+              {formatCurrencyBrl(summary.totalPaidCents)}
+            </p>
+            <p className="text-[11px] text-muted-foreground">
+              {summary.collectionRatePercent.toFixed(1)}% quitado
+            </p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4">
+            <p className="text-xs text-muted-foreground">Em Aberto</p>
+            <p className="mt-1 text-lg font-bold text-amber-700">
+              {formatCurrencyBrl(summary.totalOpenCents)}
+            </p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4">
+            <p className="text-xs text-muted-foreground">Vencido</p>
+            <p className="mt-1 text-lg font-bold text-destructive">
+              {formatCurrencyBrl(summary.totalOverdueCents)}
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Period Accounting Lock Bar */}
+      {activePeriod && (
+        <Card>
+          <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-2 text-sm">
+              {activePeriod.accounting_locked ? (
+                <Lock className="size-4 shrink-0 text-muted-foreground" />
+              ) : (
+                <LockOpen className="size-4 shrink-0 text-emerald-600" />
+              )}
+              <div>
+                <p className="font-semibold">
+                  Contabilidade de {activePeriod.label}:{' '}
+                  {activePeriod.accounting_locked ? 'Fechada (travada)' : 'Em aberto'}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {activePeriod.accounting_locked
+                    ? 'Pagamentos, lançamentos e comprovantes deste período estão imutáveis.'
+                    : activePeriod.readings_locked
+                      ? 'Pronta para receber pagamentos, comprovantes e ajustes.'
+                      : 'Feche primeiro as leituras deste período antes de encerrar a contabilidade.'}
+                </p>
+              </div>
+            </div>
+
+            {isAdmin && activePeriod.readings_locked && !activePeriod.accounting_locked && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={closeAccountingMutation.isPending}
+                onClick={() => closeAccountingMutation.mutate()}
+              >
+                <Lock className="size-4" />
+                {closeAccountingMutation.isPending ? 'Fechando...' : 'Fechar Contabilidade'}
+              </Button>
+            )}
+
+            {isSuperAdmin && activePeriod.accounting_locked && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setShowUnlockAccounting((v) => !v)}
+              >
+                <LockOpen className="size-4" />
+                Destravar Contabilidade
+              </Button>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {showUnlockAccounting && isSuperAdmin && activePeriod?.accounting_locked && (
+        <Card className="border-amber-300">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base text-amber-900">
+              <ShieldAlert className="size-5" />
+              Destravar Contabilidade ({activePeriod.label})
+            </CardTitle>
+            <CardDescription>
+              Ação exclusiva de Super Admin, registrada permanentemente em <code>audit_logs</code>.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="unlock-acc-reason">Justificativa obrigatória (mín. 5 caracteres)</Label>
+              <Input
+                id="unlock-acc-reason"
+                value={unlockReason}
+                onChange={(e) => setUnlockReason(e.target.value)}
+                placeholder="Ex.: Registro de comprovante recebido em atraso"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setShowUnlockAccounting(false)}
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                disabled={unlockAccountingMutation.isPending}
+                onClick={() => unlockAccountingMutation.mutate()}
+              >
+                {unlockAccountingMutation.isPending ? 'Destravando...' : 'Confirmar destravamento'}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {(error || actionError) && (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-700"
+        >
+          <AlertCircle className="mt-0.5 size-4 shrink-0" />
+          <span>{actionError ?? (error instanceof Error ? error.message : 'Erro ao carregar dados.')}</span>
+        </div>
+      )}
+
+      {/* Manual Entry Form */}
+      {showManualForm && canMutateActivePeriod && (
+        <Card className="border-primary/40">
+          <CardHeader>
+            <CardTitle className="text-base">
+              Novo lançamento manual — {activePeriod.label}
+            </CardTitle>
+            <CardDescription>
+              Justificativa obrigatória (mínimo 5 caracteres) para trilha contábil.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                manualMutation.mutate();
+              }}
+              className="grid grid-cols-1 gap-3 sm:grid-cols-2"
+            >
+              <div className="space-y-1">
+                <Label htmlFor="manual-member">Sócio</Label>
+                <select
+                  id="manual-member"
+                  value={manualMemberId}
+                  onChange={(e) => setManualMemberId(e.target.value)}
+                  className="min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm"
+                >
+                  {(data?.members ?? []).map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="manual-type">Tipo</Label>
+                <select
+                  id="manual-type"
+                  value={manualType}
+                  onChange={(e) =>
+                    setManualType(e.target.value as Exclude<LedgerEntryType, 'rateio' | 'reversal'>)
+                  }
+                  className="min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm"
+                >
+                  <option value="manual_debit">Débito manual (cobrança extra)</option>
+                  <option value="manual_credit">Crédito manual (reembolso/adiantamento)</option>
+                  <option value="adjustment">Ajuste de saldo</option>
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="manual-amount">Valor (R$)</Label>
+                <Input
+                  id="manual-amount"
+                  type="text"
+                  inputMode="decimal"
+                  value={manualAmountInput}
+                  onChange={(e) => setManualAmountInput(e.target.value)}
+                  placeholder="25,00"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="manual-due">Vencimento</Label>
+                <Input
+                  id="manual-due"
+                  type="date"
+                  value={manualDueDate}
+                  onChange={(e) => setManualDueDate(e.target.value)}
+                />
+              </div>
+
+              <div className="space-y-1 sm:col-span-2">
+                <Label htmlFor="manual-reason">Justificativa obrigatória</Label>
+                <Input
+                  id="manual-reason"
+                  value={manualReason}
+                  onChange={(e) => setManualReason(e.target.value)}
+                  placeholder="Ex.: Taxa de religação ou conserto individual"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 sm:col-span-2">
+                <Button type="button" variant="outline" onClick={() => setShowManualForm(false)}>
+                  Cancelar
+                </Button>
+                <Button type="submit" disabled={manualMutation.isPending}>
+                  {manualMutation.isPending ? 'Salvando...' : 'Criar lançamento'}
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Payment Recording Panel */}
+      {payingEntry && (
+        <Card className="border-emerald-300">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Wallet className="size-4 text-emerald-700" />
+              Registrar pagamento — {membersById.get(payingEntry.member_id)?.name ?? payingEntry.member_id}
+            </CardTitle>
+            <CardDescription>
+              Saldo restante:{' '}
+              <strong>
+                {formatCurrencyBrl(
+                  calculateRemainingCents(payingEntry.amount_cents, payingEntry.paid_cents),
+                )}
+              </strong>
+              . Você pode informar valor parcial ou total e anexar comprovante (foto ou PDF).
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="space-y-1">
+              <Label htmlFor="pay-amount">Valor recebido (R$)</Label>
+              <Input
+                id="pay-amount"
+                type="text"
+                inputMode="decimal"
+                value={payAmountInput}
+                onChange={(e) => setPayAmountInput(e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-1">
+              <Label htmlFor="pay-date">Data do pagamento</Label>
+              <Input
+                id="pay-date"
+                type="date"
+                value={payDate}
+                onChange={(e) => setPayDate(e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-1">
+              <Label htmlFor="pay-method">Forma de pagamento</Label>
+              <select
+                id="pay-method"
+                value={payMethod}
+                onChange={(e) => setPayMethod(e.target.value as PaymentMethod)}
+                className="min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm"
+              >
+                <option value="pix">PIX</option>
+                <option value="cash">Dinheiro</option>
+                <option value="transfer">Transferência</option>
+                <option value="other">Outro</option>
+              </select>
+            </div>
+
+            <div className="space-y-1">
+              <Label htmlFor="pay-note">Observação (opcional)</Label>
+              <Input
+                id="pay-note"
+                value={payNote}
+                onChange={(e) => setPayNote(e.target.value)}
+                placeholder="Ex.: Comprovante enviado no WhatsApp"
+              />
+            </div>
+
+            <div className="space-y-1 sm:col-span-2">
+              <Label htmlFor="pay-receipt">Comprovante opcional (Foto ou PDF até 2 MB)</Label>
+              <Input
+                id="pay-receipt"
+                type="file"
+                accept="image/webp,image/jpeg,image/png,application/pdf"
+                onChange={(e) => setPayReceiptFile(e.target.files?.[0] ?? null)}
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 sm:col-span-2">
+              <Button type="button" variant="outline" onClick={() => setPayingEntry(null)}>
+                Cancelar
+              </Button>
+              <Button
+                type="button"
+                disabled={paymentMutation.isPending}
+                onClick={() => {
+                  const cents = parseReaisInputToCents(payAmountInput);
+                  if (cents === null || cents <= 0) {
+                    setActionError('Informe um valor de pagamento válido.');
+                    return;
+                  }
+                  paymentMutation.mutate({
+                    entry: payingEntry,
+                    amountCents: cents,
+                    paidAt: payDate,
+                    method: payMethod,
+                    note: payNote,
+                    receiptFile: payReceiptFile,
+                  });
+                }}
+              >
+                {paymentMutation.isPending ? 'Registrando...' : 'Confirmar pagamento'}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Reversal Panel */}
+      {reversingEntry && (
+        <Card className="border-red-300">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base text-destructive">
+              <RotateCcw className="size-4" />
+              Estornar lançamento — {membersById.get(reversingEntry.member_id)?.name}
+            </CardTitle>
+            <CardDescription>
+              O histórico contábil nunca é apagado: o lançamento original é marcado como estornado e
+              um lançamento de estorno vinculado é registrado em auditoria.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div className="space-y-1">
+              <Label htmlFor="reverse-reason">Justificativa obrigatória (mín. 5 caracteres)</Label>
+              <Input
+                id="reverse-reason"
+                value={reverseReason}
+                onChange={(e) => setReverseReason(e.target.value)}
+                placeholder="Ex.: Cobrança duplicada ou acerto de hidrômetro"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setReversingEntry(null)}>
+                Cancelar
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                disabled={reverseMutation.isPending}
+                onClick={() => reverseMutation.mutate()}
+              >
+                {reverseMutation.isPending ? 'Estornando...' : 'Confirmar estorno'}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Ledger Entries List */}
+      {isLoading ? (
+        <Card>
+          <CardContent className="py-10 text-center text-sm text-muted-foreground">
+            Carregando contabilidade...
+          </CardContent>
+        </Card>
+      ) : filteredEntries.length === 0 ? (
+        <Card>
+          <CardContent className="py-10 text-center text-sm text-muted-foreground">
+            Nenhum lançamento encontrado com os filtros selecionados.
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="space-y-3">
+          {filteredEntries.map((entry) => {
+            const member = membersById.get(entry.member_id);
+            const period = periodsById.get(entry.period_id);
+            const payments = data?.paymentsByEntryId.get(entry.id) ?? [];
+            const remainingCents = calculateRemainingCents(entry.amount_cents, entry.paid_cents);
+            const computedStatus = computeLedgerStatus(
+              {
+                direction: entry.direction,
+                amountCents: entry.amount_cents,
+                paidCents: entry.paid_cents,
+                dueDate: entry.due_date,
+                status: entry.status,
+              },
+              todayIso,
+            );
+            const entryUnlocked = isAdmin && period !== undefined && !period.accounting_locked;
+            const canPay =
+              entryUnlocked &&
+              entry.direction === 'debit' &&
+              entry.status !== 'cancelled' &&
+              remainingCents > 0;
+            const canReverse = entryUnlocked && entry.status !== 'cancelled' && entry.type !== 'reversal';
+
+            const whatsappMsg = buildEntryWhatsAppMessage(entry);
+            const whatsappHref = buildWhatsAppUrl(whatsappMsg, member?.phone);
+
+            return (
+              <Card key={entry.id}>
+                <CardContent className="space-y-3 p-4">
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-semibold text-foreground">
+                          {member?.name ?? entry.member_id}
+                        </p>
+                        <Badge variant="outline">{period?.label ?? entry.period_id}</Badge>
+                        <Badge variant="outline">{getLedgerEntryTypeLabel(entry.type)}</Badge>
+                        <Badge
+                          variant={
+                            computedStatus === 'paid'
+                              ? 'success'
+                              : computedStatus === 'overdue'
+                                ? 'destructive'
+                                : computedStatus === 'partial'
+                                  ? 'warning'
+                                  : 'secondary'
+                          }
+                        >
+                          {getLedgerStatusLabel(computedStatus)}
+                        </Badge>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        Vencimento: {formatDatePtBr(entry.due_date)}
+                        {entry.reason ? ` • ${entry.reason}` : ''}
+                      </p>
+                    </div>
+
+                    <div className="text-left sm:text-right">
+                      <p className="text-base font-bold">{formatCurrencyBrl(entry.amount_cents)}</p>
+                      {entry.paid_cents > 0 && remainingCents > 0 && (
+                        <p className="text-xs text-amber-700">
+                          Pago: {formatCurrencyBrl(entry.paid_cents)} • Saldo:{' '}
+                          {formatCurrencyBrl(remainingCents)}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Payments & receipts */}
+                  {payments.length > 0 && (
+                    <div className="space-y-1.5 rounded-lg border border-border bg-muted/30 p-2.5 text-xs">
+                      {payments.map((pay) => {
+                        const receipts = data?.attachmentsByPaymentId.get(pay.id) ?? [];
+                        return (
+                          <div
+                            key={pay.id}
+                            className="flex flex-wrap items-center justify-between gap-2"
+                          >
+                            <span>
+                              <CheckCircle2 className="mr-1 inline size-3.5 text-emerald-600" />
+                              Pago <strong>{formatCurrencyBrl(pay.amount_cents)}</strong> em{' '}
+                              {formatDatePtBr(pay.paid_at)}
+                              {pay.method ? ` (${pay.method.toUpperCase()})` : ''}
+                            </span>
+                            {receipts.map((att) => (
+                              <button
+                                key={att.id}
+                                type="button"
+                                onClick={() => setPreviewAttachment(att)}
+                                className="inline-flex min-h-8 items-center gap-1 font-medium text-primary hover:underline cursor-pointer"
+                              >
+                                {att.mime_type === 'application/pdf' ? (
+                                  <FileText className="size-3.5" />
+                                ) : (
+                                  <Paperclip className="size-3.5" />
+                                )}
+                                Comprovante
+                              </button>
+                            ))}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {/* Row Actions */}
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {canPay && (
+                      <>
+                        <Button
+                          type="button"
+                          size="sm"
+                          className="min-h-11"
+                          disabled={paymentMutation.isPending}
+                          onClick={() =>
+                            paymentMutation.mutate({
+                              entry,
+                              amountCents: remainingCents,
+                              paidAt: todayIso,
+                              method: 'pix',
+                              note: null,
+                              receiptFile: null,
+                            })
+                          }
+                        >
+                          <Check className="size-4" />
+                          Quitar ({formatCurrencyBrl(remainingCents)})
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="min-h-11"
+                          onClick={() => openPaymentPanel(entry)}
+                        >
+                          <Wallet className="size-4" />
+                          Parcial / Comprovante
+                        </Button>
+                      </>
+                    )}
+
+                    {canReverse && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="min-h-11 text-destructive hover:text-destructive"
+                        onClick={() => {
+                          setActionError(null);
+                          setReversingEntry(entry);
+                          setReverseReason('');
+                        }}
+                      >
+                        <RotateCcw className="size-4" />
+                        Estornar
+                      </Button>
+                    )}
+
+                    {entry.direction === 'debit' && entry.status !== 'cancelled' && (
+                      <>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="min-h-11"
+                          onClick={() => void copyText(entry.id, whatsappMsg)}
+                        >
+                          {copiedId === entry.id ? (
+                            <Check className="size-4 text-emerald-600" />
+                          ) : (
+                            <Copy className="size-4" />
+                          )}
+                          {copiedId === entry.id ? 'Copiado!' : 'Copiar cobrança'}
+                        </Button>
+                        <Button asChild variant="ghost" size="sm" className="min-h-11">
+                          <a href={whatsappHref} target="_blank" rel="noopener noreferrer">
+                            <MessageCircle className="size-4" />
+                            WhatsApp
+                          </a>
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      )}
+
+      <AttachmentLightbox
+        attachment={previewAttachment}
+        onClose={() => setPreviewAttachment(null)}
+      />
+    </div>
+  );
+}
