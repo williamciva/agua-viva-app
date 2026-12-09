@@ -7,14 +7,10 @@ coverage/
 .env
 .env.local
 .env.*.local
-serviceAccountKey.json
-*-firebase-adminsdk-*.json
 
-# Firebase cache & debug logs
-.firebase/
-firebase-debug.log*
-firestore-debug.log*
-ui-debug.log*
+# Supabase local CLI cache & temp files
+.supabase/
+supabase/.temp/
 
 # Logs & OS files
 *.log
