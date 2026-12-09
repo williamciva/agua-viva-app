@@ -531,6 +531,14 @@ export interface Database {
     };
     Views: Record<string, never>;
     Functions: {
+      admin_update_user_access: {
+        Args: {
+          p_profile_id: string;
+          p_active: boolean;
+          p_role?: UserRole | null;
+        };
+        Returns: undefined;
+      };
       close_period_readings: {
         Args: {
           p_period_id: string;

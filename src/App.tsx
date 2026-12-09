@@ -1,112 +1,122 @@
-import { CheckCircle2, Cloud, Droplets, ShieldCheck } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { AppShell } from '@/components/layout/AppShell';
+import { PhasePlaceholderPage } from '@/components/shared/PhasePlaceholderPage';
+import { AuthProvider } from '@/features/auth/AuthContext';
+import { LoginPage } from '@/features/auth/LoginPage';
+import { PendingApprovalPage } from '@/features/auth/PendingApprovalPage';
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
-import {
-  calculateApportionment,
-  formatCurrencyBrl,
-  formatM3,
-  formatRatePerM3,
-} from '@/domain';
-import { isSupabaseConfigured } from '@/services/supabase';
-
-const SAMPLE_PREVIEW = calculateApportionment(22336, [
-  { memberId: 'colegio', consumptionLiters: 25000 },
-  { memberId: 'salao', consumptionLiters: 18000 },
-  { memberId: 'residencias', consumptionLiters: 80000 },
-]);
+  RequireActiveUser,
+  RequireAdmin,
+  RequireGuest,
+  RequirePendingAuth,
+} from '@/features/auth/RouteGuards';
+import { UsersPage } from '@/features/users/UsersPage';
 
 export function App() {
-  const supabaseReady = isSupabaseConfigured();
-
   return (
-    <div className="min-h-dvh bg-background text-foreground">
-      <header className="border-b border-border bg-card">
-        <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 py-4 sm:px-6">
-          <div className="flex items-center gap-3">
-            <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-xs">
-              <Droplets className="size-6" aria-hidden="true" />
-            </div>
-            <div>
-              <h1 className="text-base font-bold tracking-tight sm:text-lg">
-                Água Viva Campo Novo
-              </h1>
-              <p className="text-xs text-muted-foreground sm:text-sm">
-                Gestão comunitária de consumo, rateio e contabilidade
-              </p>
-            </div>
-          </div>
+    <BrowserRouter>
+      <AuthProvider>
+        <Routes>
+          <Route element={<RequireGuest />}>
+            <Route path="/login" element={<LoginPage />} />
+          </Route>
 
-          <Badge variant={supabaseReady ? 'success' : 'warning'}>
-            {supabaseReady ? 'Supabase conectado' : 'Configuração pendente'}
-          </Badge>
-        </div>
-      </header>
+          <Route element={<RequirePendingAuth />}>
+            <Route path="/aguardando-aprovacao" element={<PendingApprovalPage />} />
+          </Route>
 
-      <main className="mx-auto flex max-w-4xl flex-col gap-4 px-4 py-6 sm:px-6">
-        <Card>
-          <CardHeader>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <CardTitle>Fase 1 — Fundação &amp; Motor de Domínio</CardTitle>
-              <Badge variant="secondary">PWA Mobile-First</Badge>
-            </div>
-            <CardDescription>
-              Base React 19 + TypeScript strict + Tailwind CSS + Supabase Free Tier (modo online)
-              com motor de cálculo puro em centavos e litros inteiros.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div className="rounded-lg border border-border bg-muted/40 p-3">
-              <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-                <CheckCircle2 className="size-4 text-emerald-600" aria-hidden="true" />
-                <span>Custo de referência</span>
-              </div>
-              <p className="mt-1 text-lg font-semibold">
-                {formatCurrencyBrl(SAMPLE_PREVIEW.totalCostCents)}
-              </p>
-            </div>
+          <Route element={<RequireActiveUser />}>
+            <Route element={<AppShell />}>
+              <Route
+                path="/"
+                element={
+                  <PhasePlaceholderPage
+                    title="Dashboard"
+                    description="KPIs mensais, gráficos de evolução de custos, consumo, tarifa e card Minhas Unidades."
+                    phaseLabel="Fase 5"
+                  />
+                }
+              />
+              <Route
+                path="/periodos"
+                element={
+                  <PhasePlaceholderPage
+                    title="Períodos"
+                    description="Gestão de períodos mensais, custos com anexos, leituras de hidrômetros e fechamento do rateio."
+                    phaseLabel="Fase 3"
+                  />
+                }
+              />
+              <Route
+                path="/periodos/:periodId"
+                element={
+                  <PhasePlaceholderPage
+                    title="Detalhe do Período"
+                    description="Abas de Custos, Leituras & Consumo e Prévia/Rateio."
+                    phaseLabel="Fase 3"
+                  />
+                }
+              />
+              <Route
+                path="/contabilidade"
+                element={
+                  <PhasePlaceholderPage
+                    title="Contabilidade"
+                    description="Extrato de cobranças, baixas totais/parciais com comprovantes, lançamentos manuais, estornos, CSV e WhatsApp."
+                    phaseLabel="Fase 4"
+                  />
+                }
+              />
+              <Route
+                path="/socios"
+                element={
+                  <PhasePlaceholderPage
+                    title="Sócios"
+                    description="Cadastro das unidades consumidoras e histórico individual de consumo e pagamentos."
+                    phaseLabel="Fase 3"
+                  />
+                }
+              />
+              <Route
+                path="/socios/:memberId"
+                element={
+                  <PhasePlaceholderPage
+                    title="Histórico do Sócio"
+                    description="Gráfico de consumo, histórico de leituras com fotos auditáveis e extrato financeiro individual."
+                    phaseLabel="Fase 3"
+                  />
+                }
+              />
 
-            <div className="rounded-lg border border-border bg-muted/40 p-3">
-              <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-                <Droplets className="size-4 text-primary" aria-hidden="true" />
-                <span>Consumo simulado</span>
-              </div>
-              <p className="mt-1 text-lg font-semibold">
-                {formatM3(SAMPLE_PREVIEW.totalConsumptionLiters)}
-              </p>
-            </div>
+              <Route element={<RequireAdmin />}>
+                <Route path="/admin/usuarios" element={<UsersPage />} />
+                <Route
+                  path="/admin/configuracoes"
+                  element={
+                    <PhasePlaceholderPage
+                      title="Configurações"
+                      description="Chave PIX, nome da associação, prazo padrão de vencimento (edição exclusiva Super Admin) e exportação CSV."
+                      phaseLabel="Fase 4"
+                    />
+                  }
+                />
+                <Route
+                  path="/admin/auditoria"
+                  element={
+                    <PhasePlaceholderPage
+                      title="Auditoria"
+                      description="Trilha cronológica imutável (append-only) de todas as ações críticas."
+                      phaseLabel="Fase 4"
+                    />
+                  }
+                />
+              </Route>
+            </Route>
+          </Route>
 
-            <div className="rounded-lg border border-border bg-muted/40 p-3">
-              <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-                <ShieldCheck className="size-4 text-primary" aria-hidden="true" />
-                <span>Tarifa exata</span>
-              </div>
-              <p className="mt-1 text-lg font-semibold">
-                {formatRatePerM3(SAMPLE_PREVIEW.rate.ratePerM3Reais)}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <Cloud className="size-5 text-primary" aria-hidden="true" />
-              <CardTitle>Conexão Supabase Free Tier</CardTitle>
-            </div>
-            <CardDescription>
-              {supabaseReady
-                ? 'Variáveis públicas configuradas em modo online. Pronto para as migrações SQL, RLS e autenticação da Fase 2.'
-                : 'Copie `.env.example` para `.env.local` e preencha `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` para iniciar a Fase 2.'}
-            </CardDescription>
-          </CardHeader>
-        </Card>
-      </main>
-    </div>
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </AuthProvider>
+    </BrowserRouter>
   );
 }

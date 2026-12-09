@@ -12,10 +12,11 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "test:rls": "echo \"RLS and SQL security tests will be implemented in Phase 2\" && exit 0",
+    "test:rls": "vitest run --config vitest.rls.config.ts",
     "seed": "echo \"Historical seed script will be implemented in Phase 3\" && exit 0"
   },
   "dependencies": {
+    "@hookform/resolvers": "^7.0.12",
     "@radix-ui/react-slot": "^1.2.2",
     "@supabase/supabase-js": "^2.49.4",
     "@tanstack/react-query": "^5.76.1",
@@ -24,6 +25,7 @@
     "lucide-react": "^0.511.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
+    "react-hook-form": "^7.93.0",
     "react-router-dom": "^7.6.0",
     "tailwind-merge": "^3.2.0",
     "zod": "^3.24.4"
