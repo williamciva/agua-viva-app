@@ -7,7 +7,6 @@ import {
   Home,
   Plus,
   Search,
-  X,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -15,13 +14,8 @@ import { Link } from 'react-router-dom';
 import { z } from 'zod';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
+import { Dialog } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -115,101 +109,99 @@ export function MembersPage() {
         </div>
 
         {isAdmin && (
-          <Button type="button" onClick={() => setShowCreateForm((v) => !v)}>
-            {showCreateForm ? <X className="size-4" /> : <Plus className="size-4" />}
-            {showCreateForm ? 'Fechar formulário' : 'Novo sócio'}
+          <Button
+            type="button"
+            onClick={() => {
+              setFormError(null);
+              setShowCreateForm(true);
+            }}
+          >
+            <Plus className="size-4" />
+            Novo sócio
           </Button>
         )}
       </div>
 
-      {isAdmin && showCreateForm && (
-        <Card className="border-primary/40">
-          <CardHeader>
-            <CardTitle>Cadastrar novo sócio</CardTitle>
-            <CardDescription>
-              Cada unidade possui um hidrômetro próprio. No primeiro mês, marque como leitura
-              inicial para não cobrar consumo retroativo.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form
-              onSubmit={form.handleSubmit((v) => createMutation.mutate(v))}
-              className="grid grid-cols-1 gap-4 sm:grid-cols-2"
-              noValidate
+      <Dialog
+        open={isAdmin && showCreateForm}
+        onClose={() => setShowCreateForm(false)}
+        title="Cadastrar novo sócio"
+        description="No primeiro mês de uma unidade nova, marque como leitura inicial para não cobrar consumo retroativo."
+      >
+        <form
+          onSubmit={form.handleSubmit((v) => createMutation.mutate(v))}
+          className="grid grid-cols-1 gap-4 sm:grid-cols-2"
+          noValidate
+        >
+          <div className="space-y-1.5">
+            <Label htmlFor="member-name" required>
+              Nome da unidade / sócio
+            </Label>
+            <Input
+              id="member-name"
+              required
+              placeholder="Ex.: Maria Silva"
+              {...form.register('name')}
+            />
+            {form.formState.errors.name && (
+              <p className="text-xs text-destructive">{form.formState.errors.name.message}</p>
+            )}
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="member-type" required>
+              Tipo de unidade
+            </Label>
+            <Select
+              value={form.watch('type')}
+              onValueChange={(value) =>
+                form.setValue('type', value as 'residential' | 'community', {
+                  shouldValidate: true,
+                })
+              }
             >
-              <div className="space-y-1.5">
-                <Label htmlFor="member-name" required>
-                  Nome da unidade / sócio
-                </Label>
-                <Input
-                  id="member-name"
-                  required
-                  placeholder="Ex.: Maria Silva"
-                  {...form.register('name')}
-                />
-                {form.formState.errors.name && (
-                  <p className="text-xs text-destructive">{form.formState.errors.name.message}</p>
-                )}
-              </div>
+              <SelectTrigger id="member-type">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="residential">Residencial</SelectItem>
+                <SelectItem value="community">Comunitária / Pública</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="member-type" required>
-                  Tipo de unidade
-                </Label>
-                <Select
-                  value={form.watch('type')}
-                  onValueChange={(value) =>
-                    form.setValue('type', value as 'residential' | 'community', {
-                      shouldValidate: true,
-                    })
-                  }
-                >
-                  <SelectTrigger id="member-type">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="residential">Residencial</SelectItem>
-                    <SelectItem value="community">Comunitária / Pública</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="member-phone">WhatsApp (opcional)</Label>
+            <Input
+              id="member-phone"
+              type="tel"
+              inputMode="tel"
+              placeholder="(55) 99999-9999"
+              {...form.register('phone')}
+            />
+          </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="member-phone">WhatsApp (opcional)</Label>
-                <Input
-                  id="member-phone"
-                  type="tel"
-                  inputMode="tel"
-                  placeholder="(55) 99999-9999"
-                  {...form.register('phone')}
-                />
-              </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="member-notes">Observações (opcional)</Label>
+            <Input
+              id="member-notes"
+              placeholder="Referência do hidrômetro"
+              {...form.register('notes')}
+            />
+          </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="member-notes">Observações (opcional)</Label>
-                <Input id="member-notes" placeholder="Referência do hidrômetro" {...form.register('notes')} />
-              </div>
+          {formError && <p className="text-sm text-destructive sm:col-span-2">{formError}</p>}
 
-              {formError && (
-                <p className="text-sm text-destructive sm:col-span-2">{formError}</p>
-              )}
-
-              <div className="flex justify-end gap-2 sm:col-span-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setShowCreateForm(false)}
-                >
-                  Cancelar
-                </Button>
-                <Button type="submit" disabled={createMutation.isPending}>
-                  {createMutation.isPending ? 'Salvando...' : 'Salvar sócio'}
-                </Button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
-      )}
+          <div className="flex flex-col-reverse gap-2 sm:col-span-2 sm:flex-row sm:justify-end">
+            <Button type="button" variant="outline" onClick={() => setShowCreateForm(false)}>
+              Cancelar
+            </Button>
+            <Button type="submit" disabled={createMutation.isPending}>
+              {createMutation.isPending ? 'Salvando...' : 'Salvar sócio'}
+            </Button>
+          </div>
+        </form>
+      </Dialog>
 
       {/* Filters */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

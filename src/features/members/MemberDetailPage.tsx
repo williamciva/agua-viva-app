@@ -7,7 +7,6 @@ import {
   Edit3,
   Gauge,
   Receipt,
-  X,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -23,6 +22,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { Dialog } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -179,77 +179,73 @@ export function MemberDetailPage() {
         </div>
 
         {isAdmin && (
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => (editing ? setEditing(false) : openEdit())}
-          >
-            {editing ? <X className="size-4" /> : <Edit3 className="size-4" />}
-            {editing ? 'Cancelar' : 'Editar cadastro'}
+          <Button type="button" variant="outline" onClick={openEdit}>
+            <Edit3 className="size-4" />
+            Editar cadastro
           </Button>
         )}
       </div>
 
-      {editing && isAdmin && (
-        <Card className="border-primary/40">
-          <CardHeader>
-            <CardTitle>Editar sócio</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <form
-              onSubmit={form.handleSubmit((v) => updateMutation.mutate(v))}
-              className="grid grid-cols-1 gap-4 sm:grid-cols-2"
-              noValidate
+      <Dialog
+        open={editing && isAdmin}
+        onClose={() => setEditing(false)}
+        title={`Editar sócio — ${data.member.name}`}
+      >
+        <form
+          onSubmit={form.handleSubmit((v) => updateMutation.mutate(v))}
+          className="grid grid-cols-1 gap-4 sm:grid-cols-2"
+          noValidate
+        >
+          <div className="space-y-1.5">
+            <Label htmlFor="edit-name" required>
+              Nome
+            </Label>
+            <Input id="edit-name" required {...form.register('name')} />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="edit-type" required>
+              Tipo
+            </Label>
+            <Select
+              value={form.watch('type')}
+              onValueChange={(value) =>
+                form.setValue('type', value as 'residential' | 'community', {
+                  shouldValidate: true,
+                })
+              }
             >
-              <div className="space-y-1.5">
-                <Label htmlFor="edit-name" required>
-                  Nome
-                </Label>
-                <Input id="edit-name" required {...form.register('name')} />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="edit-type" required>
-                  Tipo
-                </Label>
-                <Select
-                  value={form.watch('type')}
-                  onValueChange={(value) =>
-                    form.setValue('type', value as 'residential' | 'community', {
-                      shouldValidate: true,
-                    })
-                  }
-                >
-                  <SelectTrigger id="edit-type">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="residential">Residencial</SelectItem>
-                    <SelectItem value="community">Comunitária</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="edit-phone">WhatsApp</Label>
-                <Input id="edit-phone" type="tel" {...form.register('phone')} />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="edit-notes">Observações</Label>
-                <Input id="edit-notes" {...form.register('notes')} />
-              </div>
-              <label className="flex min-h-11 items-center gap-2 text-sm font-medium sm:col-span-2 cursor-pointer">
-                <input type="checkbox" className="size-4" {...form.register('active')} />
-                Unidade ativa
-              </label>
-              {saveError && <p className="text-sm text-destructive sm:col-span-2">{saveError}</p>}
-              <div className="flex justify-end gap-2 sm:col-span-2">
-                <Button type="submit" disabled={updateMutation.isPending}>
-                  {updateMutation.isPending ? 'Salvando...' : 'Salvar alterações'}
-                </Button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
-      )}
+              <SelectTrigger id="edit-type">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="residential">Residencial</SelectItem>
+                <SelectItem value="community">Comunitária</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="edit-phone">WhatsApp</Label>
+            <Input id="edit-phone" type="tel" {...form.register('phone')} />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="edit-notes">Observações</Label>
+            <Input id="edit-notes" {...form.register('notes')} />
+          </div>
+          <label className="flex min-h-11 items-center gap-2 text-sm font-medium sm:col-span-2 cursor-pointer">
+            <input type="checkbox" className="size-4" {...form.register('active')} />
+            Unidade ativa
+          </label>
+          {saveError && <p className="text-sm text-destructive sm:col-span-2">{saveError}</p>}
+          <div className="flex flex-col-reverse gap-2 sm:col-span-2 sm:flex-row sm:justify-end">
+            <Button type="button" variant="outline" onClick={() => setEditing(false)}>
+              Cancelar
+            </Button>
+            <Button type="submit" disabled={updateMutation.isPending}>
+              {updateMutation.isPending ? 'Salvando...' : 'Salvar alterações'}
+            </Button>
+          </div>
+        </form>
+      </Dialog>
 
       {/* Readings & Consumption History */}
       <Card>

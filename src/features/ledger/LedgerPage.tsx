@@ -13,21 +13,14 @@ import {
   Paperclip,
   Plus,
   RotateCcw,
-  ShieldAlert,
   Wallet,
-  X,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { AttachmentLightbox } from '@/components/shared/AttachmentLightbox';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
+import { Dialog } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -567,15 +560,16 @@ export function LedgerPage() {
               size="sm"
               className="min-h-11"
               onClick={() => {
-                setShowManualForm((v) => !v);
+                setActionError(null);
+                setShowManualForm(true);
                 setManualDueDate(activePeriod.due_date);
                 if (!manualMemberId && data?.members[0]) {
                   setManualMemberId(data.members[0].id);
                 }
               }}
             >
-              {showManualForm ? <X className="size-4" /> : <Plus className="size-4" />}
-              {showManualForm ? 'Fechar' : 'Lançamento manual'}
+              <Plus className="size-4" />
+              Lançamento manual
             </Button>
           )}
         </div>
@@ -741,7 +735,10 @@ export function LedgerPage() {
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => setShowUnlockAccounting((v) => !v)}
+                onClick={() => {
+                  setActionError(null);
+                  setShowUnlockAccounting(true);
+                }}
               >
                 <LockOpen className="size-4" />
                 Destravar Contabilidade
@@ -751,193 +748,178 @@ export function LedgerPage() {
         </Card>
       )}
 
-      {showUnlockAccounting && isSuperAdmin && activePeriod?.accounting_locked && (
-        <Card className="border-amber-300">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base text-amber-900">
-              <ShieldAlert className="size-5" />
-              Destravar Contabilidade ({activePeriod.label})
-            </CardTitle>
-            <CardDescription>
-              Ação exclusiva de Super Admin, registrada permanentemente em <code>audit_logs</code>.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="unlock-acc-reason" required>
-                Justificativa (mín. 5 caracteres)
-              </Label>
-              <Input
-                id="unlock-acc-reason"
-                required
-                value={unlockReason}
-                onChange={(e) => setUnlockReason(e.target.value)}
-                placeholder="Ex.: Registro de comprovante recebido em atraso"
-              />
-            </div>
-            <div className="flex justify-end gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setShowUnlockAccounting(false)}
-              >
-                Cancelar
-              </Button>
-              <Button
-                type="button"
-                variant="destructive"
-                disabled={unlockAccountingMutation.isPending}
-                onClick={() => unlockAccountingMutation.mutate()}
-              >
-                {unlockAccountingMutation.isPending ? 'Destravando...' : 'Confirmar destravamento'}
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
       {(error || actionError) && (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-700"
+          className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-700 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300"
         >
           <AlertCircle className="mt-0.5 size-4 shrink-0" />
           <span>{actionError ?? (error instanceof Error ? error.message : 'Erro ao carregar dados.')}</span>
         </div>
       )}
 
-      {/* Manual Entry Form */}
-      {showManualForm && canMutateActivePeriod && (
-        <Card className="border-primary/40">
-          <CardHeader>
-            <CardTitle className="text-base">
-              Novo lançamento manual — {activePeriod.label}
-            </CardTitle>
-            <CardDescription>
-              Justificativa obrigatória (mínimo 5 caracteres) para trilha contábil.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                manualMutation.mutate();
-              }}
-              className="grid grid-cols-1 gap-3 sm:grid-cols-2"
+      {/* Dialog: Unlock Accounting (Super Admin) */}
+      <Dialog
+        open={showUnlockAccounting && isSuperAdmin && Boolean(activePeriod?.accounting_locked)}
+        onClose={() => setShowUnlockAccounting(false)}
+        title={`Destravar Contabilidade${activePeriod ? ` — ${activePeriod.label}` : ''}`}
+        description="Ação exclusiva de Super Admin, registrada permanentemente em auditoria."
+      >
+        <div className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="unlock-acc-reason" required>
+              Justificativa (mín. 5 caracteres)
+            </Label>
+            <Input
+              id="unlock-acc-reason"
+              required
+              value={unlockReason}
+              onChange={(e) => setUnlockReason(e.target.value)}
+              placeholder="Ex.: Registro de comprovante recebido em atraso"
+            />
+          </div>
+          {actionError && <p className="text-xs text-destructive">{actionError}</p>}
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setShowUnlockAccounting(false)}
             >
-              <div className="space-y-1.5">
-                <Label htmlFor="manual-member" required>
-                  Sócio
-                </Label>
-                <Select value={manualMemberId} onValueChange={setManualMemberId}>
-                  <SelectTrigger id="manual-member">
-                    <SelectValue placeholder="Selecione o sócio" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(data?.members ?? []).map((m) => (
-                      <SelectItem key={m.id} value={m.id}>
-                        {m.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={unlockAccountingMutation.isPending}
+              onClick={() => unlockAccountingMutation.mutate()}
+            >
+              {unlockAccountingMutation.isPending ? 'Destravando...' : 'Confirmar destravamento'}
+            </Button>
+          </div>
+        </div>
+      </Dialog>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="manual-type" required>
-                  Tipo
-                </Label>
-                <Select
-                  value={manualType}
-                  onValueChange={(value) =>
-                    setManualType(value as Exclude<LedgerEntryType, 'rateio' | 'reversal'>)
-                  }
-                >
-                  <SelectTrigger id="manual-type">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="manual_debit">Débito manual (cobrança extra)</SelectItem>
-                    <SelectItem value="manual_credit">Crédito manual (reembolso)</SelectItem>
-                    <SelectItem value="adjustment">Ajuste de saldo</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+      {/* Dialog: Manual Entry */}
+      <Dialog
+        open={showManualForm && canMutateActivePeriod}
+        onClose={() => setShowManualForm(false)}
+        title={`Novo lançamento manual${activePeriod ? ` — ${activePeriod.label}` : ''}`}
+        description="Justificativa obrigatória (mínimo 5 caracteres) para trilha contábil."
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            manualMutation.mutate();
+          }}
+          className="grid grid-cols-1 gap-4 sm:grid-cols-2"
+        >
+          <div className="space-y-1.5">
+            <Label htmlFor="manual-member" required>
+              Sócio
+            </Label>
+            <Select value={manualMemberId} onValueChange={setManualMemberId}>
+              <SelectTrigger id="manual-member">
+                <SelectValue placeholder="Selecione o sócio" />
+              </SelectTrigger>
+              <SelectContent>
+                {(data?.members ?? []).map((m) => (
+                  <SelectItem key={m.id} value={m.id}>
+                    {m.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
 
-              <div className="space-y-1">
-                <Label htmlFor="manual-amount" required>
-                  Valor (R$)
-                </Label>
-                <Input
-                  id="manual-amount"
-                  type="text"
-                  inputMode="decimal"
-                  required
-                  value={manualAmountInput}
-                  onChange={(e) => setManualAmountInput(e.target.value)}
-                  placeholder="25,00"
-                />
-              </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="manual-type" required>
+              Tipo
+            </Label>
+            <Select
+              value={manualType}
+              onValueChange={(value) =>
+                setManualType(value as Exclude<LedgerEntryType, 'rateio' | 'reversal'>)
+              }
+            >
+              <SelectTrigger id="manual-type">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="manual_debit">Débito manual (cobrança extra)</SelectItem>
+                <SelectItem value="manual_credit">Crédito manual (reembolso)</SelectItem>
+                <SelectItem value="adjustment">Ajuste de saldo</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
 
-              <div className="space-y-1">
-                <Label htmlFor="manual-due" required>
-                  Vencimento
-                </Label>
-                <Input
-                  id="manual-due"
-                  type="date"
-                  required
-                  value={manualDueDate}
-                  onChange={(e) => setManualDueDate(e.target.value)}
-                />
-              </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="manual-amount" required>
+              Valor (R$)
+            </Label>
+            <Input
+              id="manual-amount"
+              type="text"
+              inputMode="decimal"
+              required
+              value={manualAmountInput}
+              onChange={(e) => setManualAmountInput(e.target.value)}
+              placeholder="25,00"
+            />
+          </div>
 
-              <div className="space-y-1 sm:col-span-2">
-                <Label htmlFor="manual-reason" required>
-                  Justificativa (mín. 5 caracteres)
-                </Label>
-                <Input
-                  id="manual-reason"
-                  required
-                  value={manualReason}
-                  onChange={(e) => setManualReason(e.target.value)}
-                  placeholder="Ex.: Taxa de religação ou conserto individual"
-                />
-              </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="manual-due" required>
+              Vencimento
+            </Label>
+            <Input
+              id="manual-due"
+              type="date"
+              required
+              value={manualDueDate}
+              onChange={(e) => setManualDueDate(e.target.value)}
+            />
+          </div>
 
-              <div className="flex justify-end gap-2 sm:col-span-2">
-                <Button type="button" variant="outline" onClick={() => setShowManualForm(false)}>
-                  Cancelar
-                </Button>
-                <Button type="submit" disabled={manualMutation.isPending}>
-                  {manualMutation.isPending ? 'Salvando...' : 'Criar lançamento'}
-                </Button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
-      )}
+          <div className="space-y-1.5 sm:col-span-2">
+            <Label htmlFor="manual-reason" required>
+              Justificativa (mín. 5 caracteres)
+            </Label>
+            <Input
+              id="manual-reason"
+              required
+              value={manualReason}
+              onChange={(e) => setManualReason(e.target.value)}
+              placeholder="Ex.: Taxa de religação ou conserto individual"
+            />
+          </div>
 
-      {/* Payment Recording Panel */}
-      {payingEntry && (
-        <Card className="border-emerald-300">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Wallet className="size-4 text-emerald-700" />
-              Registrar pagamento — {membersById.get(payingEntry.member_id)?.name ?? payingEntry.member_id}
-            </CardTitle>
-            <CardDescription>
-              Saldo restante:{' '}
-              <strong>
-                {formatCurrencyBrl(
-                  calculateRemainingCents(payingEntry.amount_cents, payingEntry.paid_cents),
-                )}
-              </strong>
-              . Você pode informar valor parcial ou total e anexar comprovante (foto ou PDF).
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="space-y-1">
+          {actionError && <p className="text-xs text-destructive sm:col-span-2">{actionError}</p>}
+
+          <div className="flex flex-col-reverse gap-2 sm:col-span-2 sm:flex-row sm:justify-end">
+            <Button type="button" variant="outline" onClick={() => setShowManualForm(false)}>
+              Cancelar
+            </Button>
+            <Button type="submit" disabled={manualMutation.isPending}>
+              {manualMutation.isPending ? 'Salvando...' : 'Criar lançamento'}
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+
+      {/* Dialog: Record Payment */}
+      <Dialog
+        open={payingEntry !== null}
+        onClose={() => setPayingEntry(null)}
+        title={`Registrar pagamento${payingEntry ? ` — ${membersById.get(payingEntry.member_id)?.name ?? payingEntry.member_id}` : ''}`}
+        description={
+          payingEntry
+            ? `Saldo restante: ${formatCurrencyBrl(calculateRemainingCents(payingEntry.amount_cents, payingEntry.paid_cents))}. Informe valor parcial ou total e anexe comprovante opcional.`
+            : undefined
+        }
+      >
+        {payingEntry && (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
               <Label htmlFor="pay-amount" required>
                 Valor recebido (R$)
               </Label>
@@ -951,7 +933,7 @@ export function LedgerPage() {
               />
             </div>
 
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <Label htmlFor="pay-date" required>
                 Data do pagamento
               </Label>
@@ -982,7 +964,7 @@ export function LedgerPage() {
               </Select>
             </div>
 
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <Label htmlFor="pay-note">Observação (opcional)</Label>
               <Input
                 id="pay-note"
@@ -992,7 +974,7 @@ export function LedgerPage() {
               />
             </div>
 
-            <div className="space-y-1 sm:col-span-2">
+            <div className="space-y-1.5 sm:col-span-2">
               <Label htmlFor="pay-receipt">Comprovante opcional (Foto ou PDF até 2 MB)</Label>
               <Input
                 id="pay-receipt"
@@ -1002,7 +984,9 @@ export function LedgerPage() {
               />
             </div>
 
-            <div className="flex justify-end gap-2 sm:col-span-2">
+            {actionError && <p className="text-xs text-destructive sm:col-span-2">{actionError}</p>}
+
+            <div className="flex flex-col-reverse gap-2 sm:col-span-2 sm:flex-row sm:justify-end">
               <Button type="button" variant="outline" onClick={() => setPayingEntry(null)}>
                 Cancelar
               </Button>
@@ -1028,69 +1012,61 @@ export function LedgerPage() {
                 {paymentMutation.isPending ? 'Registrando...' : 'Confirmar pagamento'}
               </Button>
             </div>
-          </CardContent>
-        </Card>
-      )}
+          </div>
+        )}
+      </Dialog>
 
-      {/* Cancellation Panel (unpaid entries only) */}
-      {cancellingEntry && (
-        <Card className="border-amber-300">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base text-amber-800 dark:text-amber-300">
-              <Ban className="size-4" />
-              Cancelar cobrança — {membersById.get(cancellingEntry.member_id)?.name}
-            </CardTitle>
-            <CardDescription>
-              Esta cobrança ainda não foi paga ({formatCurrencyBrl(cancellingEntry.amount_cents)}).
-              Ao cancelar, ela sairá das pendências e ficará registrada no histórico de
-              cancelamento e na auditoria.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <div className="space-y-1">
-              <Label htmlFor="cancel-reason" required>
-                Motivo do cancelamento (mín. 5 caracteres)
-              </Label>
-              <Input
-                id="cancel-reason"
-                required
-                value={cancelReason}
-                onChange={(e) => setCancelReason(e.target.value)}
-                placeholder="Ex.: Cobrança duplicada ou unidade isenta"
-              />
-            </div>
-            <div className="flex justify-end gap-2">
-              <Button type="button" variant="outline" onClick={() => setCancellingEntry(null)}>
-                Voltar
-              </Button>
-              <Button
-                type="button"
-                variant="destructive"
-                disabled={cancelMutation.isPending}
-                onClick={() => cancelMutation.mutate()}
-              >
-                {cancelMutation.isPending ? 'Cancelando...' : 'Confirmar cancelamento'}
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
+      {/* Dialog: Cancel Unpaid Charge */}
+      <Dialog
+        open={cancellingEntry !== null}
+        onClose={() => setCancellingEntry(null)}
+        title={`Cancelar cobrança${cancellingEntry ? ` — ${membersById.get(cancellingEntry.member_id)?.name ?? cancellingEntry.member_id}` : ''}`}
+        description={
+          cancellingEntry
+            ? `Cobrança ainda não paga (${formatCurrencyBrl(cancellingEntry.amount_cents)}). Ao cancelar, sairá das pendências mantendo o histórico de cancelamento.`
+            : undefined
+        }
+      >
+        <div className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="cancel-reason" required>
+              Motivo do cancelamento (mín. 5 caracteres)
+            </Label>
+            <Input
+              id="cancel-reason"
+              required
+              value={cancelReason}
+              onChange={(e) => setCancelReason(e.target.value)}
+              placeholder="Ex.: Cobrança duplicada ou unidade isenta"
+            />
+          </div>
+          {actionError && <p className="text-xs text-destructive">{actionError}</p>}
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button type="button" variant="outline" onClick={() => setCancellingEntry(null)}>
+              Voltar
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={cancelMutation.isPending}
+              onClick={() => cancelMutation.mutate()}
+            >
+              {cancelMutation.isPending ? 'Cancelando...' : 'Confirmar cancelamento'}
+            </Button>
+          </div>
+        </div>
+      </Dialog>
 
-      {/* Reversal Panel (paid/partial entries only) */}
-      {reversingEntry && (
-        <Card className="border-red-300">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base text-destructive">
-              <RotateCcw className="size-4" />
-              Estornar lançamento — {membersById.get(reversingEntry.member_id)?.name}
-            </CardTitle>
-            <CardDescription>
-              O histórico contábil nunca é apagado: o lançamento original é marcado como estornado e
-              um lançamento de estorno vinculado é registrado em auditoria.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <div className="space-y-1">
+      {/* Dialog: Reverse Paid Entry */}
+      <Dialog
+        open={reversingEntry !== null}
+        onClose={() => setReversingEntry(null)}
+        title={`Estornar lançamento${reversingEntry ? ` — ${membersById.get(reversingEntry.member_id)?.name ?? reversingEntry.member_id}` : ''}`}
+        description="O histórico contábil nunca é apagado: o lançamento original fica marcado como estornado e o motivo aparece vinculado na mesma linha."
+      >
+        {reversingEntry && (
+          <div className="space-y-4">
+            <div className="space-y-1.5">
               <Label htmlFor="reverse-reason" required>
                 Justificativa (mín. 5 caracteres)
               </Label>
@@ -1123,7 +1099,9 @@ export function LedgerPage() {
               </label>
             )}
 
-            <div className="flex justify-end gap-2">
+            {actionError && <p className="text-xs text-destructive">{actionError}</p>}
+
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <Button type="button" variant="outline" onClick={() => setReversingEntry(null)}>
                 Cancelar
               </Button>
@@ -1136,9 +1114,9 @@ export function LedgerPage() {
                 {reverseMutation.isPending ? 'Estornando...' : 'Confirmar estorno'}
               </Button>
             </div>
-          </CardContent>
-        </Card>
-      )}
+          </div>
+        )}
+      </Dialog>
 
       {/* Ledger Entries List */}
       {isLoading ? (

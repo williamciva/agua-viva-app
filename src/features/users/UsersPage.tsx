@@ -12,13 +12,8 @@ import {
 import { useMemo, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
+import { Dialog } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import {
   Select,
@@ -221,67 +216,59 @@ export function UsersPage() {
         </div>
       )}
 
-      {/* Linked Units Editor Panel */}
-      {editingLinksUser && (
-        <Card className="border-primary/40">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Link2 className="size-4 text-primary" aria-hidden="true" />
-              Vincular unidades — {editingLinksUser.profile.display_name}
-            </CardTitle>
-            <CardDescription>
-              Selecione as unidades consumidoras (hidrômetros) que esta conta acompanha no card
-              &ldquo;Minhas Unidades&rdquo;.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {(data?.members.length ?? 0) === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                Nenhum sócio cadastrado ainda. Os sócios serão importados na Fase 3.
-              </p>
-            ) : (
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                {(data?.members ?? []).map((member) => {
-                  const checked = draftMemberIds.includes(member.id);
-                  return (
-                    <button
-                      key={member.id}
-                      type="button"
-                      onClick={() => toggleDraftMember(member.id)}
-                      className={`flex min-h-11 items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-colors cursor-pointer ${
-                        checked
-                          ? 'border-primary bg-secondary text-secondary-foreground'
-                          : 'border-border bg-card hover:bg-muted/50'
-                      }`}
-                    >
-                      <span className="truncate font-medium">{member.name}</span>
-                      {checked && <Check className="size-4 shrink-0 text-primary" />}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-
-            <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setEditingLinksUser(null)}
-                disabled={linksMutation.isPending}
-              >
-                Cancelar
-              </Button>
-              <Button
-                type="button"
-                onClick={handleSaveLinks}
-                disabled={linksMutation.isPending || (data?.members.length ?? 0) === 0}
-              >
-                {linksMutation.isPending ? 'Salvando...' : 'Salvar vínculos'}
-              </Button>
+      {/* Dialog: Linked Units Editor */}
+      <Dialog
+        open={editingLinksUser !== null}
+        onClose={() => setEditingLinksUser(null)}
+        title={`Vincular unidades${editingLinksUser ? ` — ${editingLinksUser.profile.display_name}` : ''}`}
+        description='Selecione as unidades consumidoras que esta conta acompanha no card "Minhas Unidades".'
+        maxWidthClassName="sm:max-w-2xl"
+      >
+        <div className="space-y-4">
+          {(data?.members.length ?? 0) === 0 ? (
+            <p className="text-sm text-muted-foreground">Nenhum sócio cadastrado ainda.</p>
+          ) : (
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {(data?.members ?? []).map((member) => {
+                const checked = draftMemberIds.includes(member.id);
+                return (
+                  <button
+                    key={member.id}
+                    type="button"
+                    onClick={() => toggleDraftMember(member.id)}
+                    className={`flex min-h-11 items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-colors cursor-pointer ${
+                      checked
+                        ? 'border-primary bg-secondary text-secondary-foreground'
+                        : 'border-border bg-card hover:bg-muted/50'
+                    }`}
+                  >
+                    <span className="truncate font-medium">{member.name}</span>
+                    {checked && <Check className="size-4 shrink-0 text-primary" />}
+                  </button>
+                );
+              })}
             </div>
-          </CardContent>
-        </Card>
-      )}
+          )}
+
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setEditingLinksUser(null)}
+              disabled={linksMutation.isPending}
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              onClick={handleSaveLinks}
+              disabled={linksMutation.isPending || (data?.members.length ?? 0) === 0}
+            >
+              {linksMutation.isPending ? 'Salvando...' : 'Salvar vínculos'}
+            </Button>
+          </div>
+        </div>
+      </Dialog>
 
       {/* Users List */}
       {isLoading ? (

@@ -7,7 +7,6 @@ import {
   Lock,
   LockOpen,
   Plus,
-  X,
 } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -15,13 +14,8 @@ import { Link } from 'react-router-dom';
 import { z } from 'zod';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
+import { Dialog } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -114,93 +108,90 @@ export function PeriodsPage() {
         </div>
 
         {isAdmin && (
-          <Button type="button" onClick={() => setShowCreate((v) => !v)}>
-            {showCreate ? <X className="size-4" /> : <Plus className="size-4" />}
-            {showCreate ? 'Fechar' : 'Novo período'}
+          <Button
+            type="button"
+            onClick={() => {
+              setFormError(null);
+              setShowCreate(true);
+            }}
+          >
+            <Plus className="size-4" />
+            Novo período
           </Button>
         )}
       </div>
 
-      {isAdmin && showCreate && (
-        <Card className="border-primary/40">
-          <CardHeader>
-            <CardTitle>Abrir novo período mensal</CardTitle>
-            <CardDescription>
-              Se o vencimento ficar vazio, será calculado automaticamente usando o prazo padrão
-              configurado (35 dias).
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form
-              onSubmit={form.handleSubmit((v) => createMutation.mutate(v))}
-              className="grid grid-cols-1 gap-4 sm:grid-cols-2"
-              noValidate
+      <Dialog
+        open={isAdmin && showCreate}
+        onClose={() => setShowCreate(false)}
+        title="Abrir novo período mensal"
+        description="Se o vencimento ficar vazio, será calculado automaticamente com o prazo padrão (35 dias)."
+      >
+        <form
+          onSubmit={form.handleSubmit((v) => createMutation.mutate(v))}
+          className="grid grid-cols-1 gap-4 sm:grid-cols-2"
+          noValidate
+        >
+          <div className="space-y-1.5">
+            <Label htmlFor="period-id" required>
+              Mês de referência (AAAA-MM)
+            </Label>
+            <Input id="period-id" type="month" required {...form.register('periodId')} />
+            {form.formState.errors.periodId && (
+              <p className="text-xs text-destructive">
+                {form.formState.errors.periodId.message}
+              </p>
+            )}
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="period-kind" required>
+              Tipo de período
+            </Label>
+            <Select
+              value={form.watch('kind')}
+              onValueChange={(value) =>
+                form.setValue('kind', value as 'regular' | 'baseline', {
+                  shouldValidate: true,
+                })
+              }
             >
-              <div className="space-y-1.5">
-                <Label htmlFor="period-id" required>
-                  Mês de referência (AAAA-MM)
-                </Label>
-                <Input
-                  id="period-id"
-                  type="month"
-                  required
-                  {...form.register('periodId')}
-                />
-                {form.formState.errors.periodId && (
-                  <p className="text-xs text-destructive">
-                    {form.formState.errors.periodId.message}
-                  </p>
-                )}
-              </div>
+              <SelectTrigger id="period-kind">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="regular">Regular (com rateio)</SelectItem>
+                <SelectItem value="baseline">Marco zero / Baseline (sem rateio)</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="period-kind" required>
-                  Tipo de período
-                </Label>
-                <Select
-                  value={form.watch('kind')}
-                  onValueChange={(value) =>
-                    form.setValue('kind', value as 'regular' | 'baseline', {
-                      shouldValidate: true,
-                    })
-                  }
-                >
-                  <SelectTrigger id="period-kind">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="regular">Regular (com rateio)</SelectItem>
-                    <SelectItem value="baseline">Marco zero / Baseline (sem rateio)</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="period-due">Vencimento (opcional)</Label>
+            <Input id="period-due" type="date" {...form.register('dueDate')} />
+          </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="period-due">Vencimento (opcional)</Label>
-                <Input id="period-due" type="date" {...form.register('dueDate')} />
-              </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="period-notes">Observações (opcional)</Label>
+            <Input
+              id="period-notes"
+              placeholder="Ex.: Referente à fatura de dezembro"
+              {...form.register('notes')}
+            />
+          </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="period-notes">Observações (opcional)</Label>
-                <Input id="period-notes" placeholder="Ex.: Referente à fatura de dezembro" {...form.register('notes')} />
-              </div>
+          {formError && <p className="text-sm text-destructive sm:col-span-2">{formError}</p>}
 
-              {formError && (
-                <p className="text-sm text-destructive sm:col-span-2">{formError}</p>
-              )}
-
-              <div className="flex justify-end gap-2 sm:col-span-2">
-                <Button type="button" variant="outline" onClick={() => setShowCreate(false)}>
-                  Cancelar
-                </Button>
-                <Button type="submit" disabled={createMutation.isPending}>
-                  {createMutation.isPending ? 'Criando...' : 'Criar período'}
-                </Button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
-      )}
+          <div className="flex flex-col-reverse gap-2 sm:col-span-2 sm:flex-row sm:justify-end">
+            <Button type="button" variant="outline" onClick={() => setShowCreate(false)}>
+              Cancelar
+            </Button>
+            <Button type="submit" disabled={createMutation.isPending}>
+              {createMutation.isPending ? 'Criando...' : 'Criar período'}
+            </Button>
+          </div>
+        </form>
+      </Dialog>
 
       {error && (
         <div

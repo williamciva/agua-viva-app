@@ -11,6 +11,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { Dialog } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -53,6 +54,7 @@ export function CostsTab({
   const queryClient = useQueryClient();
   const { isAdmin, profile } = useAuth();
 
+  const [showAddDialog, setShowAddDialog] = useState(false);
   const [category, setCategory] = useState<CostCategory>('electricity');
   const [description, setDescription] = useState('');
   const [amountInput, setAmountInput] = useState('');
@@ -90,6 +92,7 @@ export function CostsTab({
       setFormError(null);
       setDescription('');
       setAmountInput('');
+      setShowAddDialog(false);
       invalidatePeriod();
     },
     onError: (err) => {
@@ -112,105 +115,119 @@ export function CostsTab({
     <div className="space-y-4">
       <Card>
         <CardHeader>
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <CardTitle>Total de Custos do Período</CardTitle>
-              <CardDescription>
-                Contas de energia, manutenção, operacional e outros custos rateados.
-              </CardDescription>
+              <CardTitle>Total de Custos</CardTitle>
+              <CardDescription>Despesas rateadas neste período.</CardDescription>
             </div>
-            <p className="text-2xl font-bold text-primary">{formatCurrencyBrl(totalCostCents)}</p>
+            <div className="flex items-center gap-3">
+              <p className="text-2xl font-semibold tabular-nums text-primary">
+                {formatCurrencyBrl(totalCostCents)}
+              </p>
+              {canEdit && (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    setFormError(null);
+                    setShowAddDialog(true);
+                  }}
+                >
+                  <Plus className="size-4" />
+                  Adicionar
+                </Button>
+              )}
+            </div>
           </div>
         </CardHeader>
       </Card>
 
       {period.readings_locked && (
-        <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+        <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
           <Lock className="size-4 shrink-0" />
-          <span>
-            Leituras fechadas: custos e seus anexos estão travados contra edição.
-          </span>
+          <span>Leituras fechadas: custos e anexos estão travados contra edição.</span>
         </div>
       )}
 
-      {canEdit && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Adicionar despesa</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                addMutation.mutate();
-              }}
-              className="grid grid-cols-1 gap-3 sm:grid-cols-4"
+      <Dialog
+        open={canEdit && showAddDialog}
+        onClose={() => setShowAddDialog(false)}
+        title="Adicionar despesa"
+        description={`Lançar custo em ${period.label}.`}
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            addMutation.mutate();
+          }}
+          className="grid grid-cols-1 gap-4"
+        >
+          <div className="space-y-1.5">
+            <Label htmlFor="cost-category" required>
+              Categoria
+            </Label>
+            <Select
+              value={category}
+              onValueChange={(value) => setCategory(value as CostCategory)}
             >
-              <div className="space-y-1.5">
-                <Label htmlFor="cost-category" required>
-                  Categoria
-                </Label>
-                <Select
-                  value={category}
-                  onValueChange={(value) => setCategory(value as CostCategory)}
-                >
-                  <SelectTrigger id="cost-category">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="electricity">Eletricidade</SelectItem>
-                    <SelectItem value="maintenance">Manutenção</SelectItem>
-                    <SelectItem value="operational">Operacional</SelectItem>
-                    <SelectItem value="other">Outros</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+              <SelectTrigger id="cost-category">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="electricity">Eletricidade</SelectItem>
+                <SelectItem value="maintenance">Manutenção</SelectItem>
+                <SelectItem value="operational">Operacional</SelectItem>
+                <SelectItem value="other">Outros</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
 
-              <div className="space-y-1 sm:col-span-2">
-                <Label htmlFor="cost-desc" required>
-                  Descrição
-                </Label>
-                <Input
-                  id="cost-desc"
-                  required
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Ex.: Conta de energia elétrica"
-                />
-              </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="cost-desc" required>
+              Descrição
+            </Label>
+            <Input
+              id="cost-desc"
+              required
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Ex.: Conta de energia elétrica"
+            />
+          </div>
 
-              <div className="space-y-1">
-                <Label htmlFor="cost-amount" required>
-                  Valor (R$)
-                </Label>
-                <Input
-                  id="cost-amount"
-                  type="text"
-                  inputMode="decimal"
-                  required
-                  value={amountInput}
-                  onChange={(e) => setAmountInput(e.target.value)}
-                  placeholder="223,36"
-                />
-              </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="cost-amount" required>
+              Valor (R$)
+            </Label>
+            <Input
+              id="cost-amount"
+              type="text"
+              inputMode="decimal"
+              required
+              value={amountInput}
+              onChange={(e) => setAmountInput(e.target.value)}
+              placeholder="223,36"
+            />
+          </div>
 
-              {formError && (
-                <div className="flex items-center gap-1.5 text-xs text-destructive sm:col-span-4">
-                  <AlertCircle className="size-4 shrink-0" />
-                  <span>{formError}</span>
-                </div>
-              )}
+          {formError && (
+            <div className="flex items-center gap-1.5 text-xs text-destructive">
+              <AlertCircle className="size-4 shrink-0" />
+              <span>{formError}</span>
+            </div>
+          )}
 
-              <div className="flex justify-end sm:col-span-4">
-                <Button type="submit" disabled={addMutation.isPending}>
-                  <Plus className="size-4" />
-                  {addMutation.isPending ? 'Salvando...' : 'Adicionar custo'}
-                </Button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
-      )}
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button type="button" variant="outline" onClick={() => setShowAddDialog(false)}>
+              Cancelar
+            </Button>
+            <Button type="submit" disabled={addMutation.isPending}>
+              <Plus className="size-4" />
+              {addMutation.isPending ? 'Salvando...' : 'Adicionar custo'}
+            </Button>
+          </div>
+        </form>
+      </Dialog>
 
       {/* Costs list */}
       {costs.length === 0 ? (

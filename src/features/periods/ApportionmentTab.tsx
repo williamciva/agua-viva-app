@@ -4,7 +4,6 @@ import {
   CheckCircle2,
   Lock,
   LockOpen,
-  ShieldAlert,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
@@ -16,6 +15,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { Dialog } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -245,7 +245,10 @@ export function ApportionmentTab({
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => setShowUnlockForm((v) => !v)}
+                onClick={() => {
+                  setActionError(null);
+                  setShowUnlockForm(true);
+                }}
               >
                 <LockOpen className="size-4" />
                 Destravar Leituras
@@ -255,51 +258,41 @@ export function ApportionmentTab({
         </Card>
       )}
 
-      {showUnlockForm && isSuperAdmin && !period.accounting_locked && (
-        <Card className="border-amber-300">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base text-amber-900">
-              <ShieldAlert className="size-5" />
-              Destravar Leituras (Super Admin)
-            </CardTitle>
-            <CardDescription>
-              Ação registrada permanentemente em <code>audit_logs</code>. Só é permitida se não
-              houver pagamentos confirmados nos rateios deste período.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="unlock-reason" required>
-                Justificativa (mín. 5 caracteres)
-              </Label>
-              <Input
-                id="unlock-reason"
-                required
-                value={unlockReason}
-                onChange={(e) => setUnlockReason(e.target.value)}
-                placeholder="Ex.: Correção de leitura digitada incorretamente"
-              />
-            </div>
-            <div className="flex justify-end gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setShowUnlockForm(false)}
-              >
-                Cancelar
-              </Button>
-              <Button
-                type="button"
-                variant="destructive"
-                disabled={unlockMutation.isPending}
-                onClick={() => unlockMutation.mutate()}
-              >
-                {unlockMutation.isPending ? 'Destravando...' : 'Confirmar destravamento'}
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
+      <Dialog
+        open={showUnlockForm && isSuperAdmin && !period.accounting_locked}
+        onClose={() => setShowUnlockForm(false)}
+        title="Destravar Leituras (Super Admin)"
+        description="Registrado permanentemente em auditoria. Só é permitido se não houver pagamentos confirmados nos rateios deste período."
+      >
+        <div className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="unlock-reason" required>
+              Justificativa (mín. 5 caracteres)
+            </Label>
+            <Input
+              id="unlock-reason"
+              required
+              value={unlockReason}
+              onChange={(e) => setUnlockReason(e.target.value)}
+              placeholder="Ex.: Correção de leitura digitada incorretamente"
+            />
+          </div>
+          {actionError && <p className="text-xs text-destructive">{actionError}</p>}
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button type="button" variant="outline" onClick={() => setShowUnlockForm(false)}>
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={unlockMutation.isPending}
+              onClick={() => unlockMutation.mutate()}
+            >
+              {unlockMutation.isPending ? 'Destravando...' : 'Confirmar destravamento'}
+            </Button>
+          </div>
+        </div>
+      </Dialog>
 
       {/* Breakdown list */}
       <Card>

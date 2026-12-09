@@ -112,44 +112,44 @@ export function PeriodDetailPage() {
       </div>
 
       {/* 3 Tabs */}
-      <div className="grid grid-cols-3 gap-2 rounded-xl border border-border bg-card p-1">
+      <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-border bg-card p-1">
         <button
           type="button"
           onClick={() => handleTabChange('costs')}
-          className={`flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition-colors sm:text-sm cursor-pointer ${
+          className={`flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-lg px-2 py-1.5 text-[11px] font-semibold transition-colors sm:flex-row sm:gap-1.5 sm:text-sm cursor-pointer ${
             activeTab === 'costs'
               ? 'bg-primary text-primary-foreground shadow-xs'
               : 'text-muted-foreground hover:bg-muted'
           }`}
         >
           <Receipt className="size-4 shrink-0" />
-          <span>Custos ({data.costs.length})</span>
+          <span className="truncate">Custos ({data.costs.length})</span>
         </button>
 
         <button
           type="button"
           onClick={() => handleTabChange('readings')}
-          className={`flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition-colors sm:text-sm cursor-pointer ${
+          className={`flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-lg px-2 py-1.5 text-[11px] font-semibold transition-colors sm:flex-row sm:gap-1.5 sm:text-sm cursor-pointer ${
             activeTab === 'readings'
               ? 'bg-primary text-primary-foreground shadow-xs'
               : 'text-muted-foreground hover:bg-muted'
           }`}
         >
           <Gauge className="size-4 shrink-0" />
-          <span>Leituras ({data.readings.length})</span>
+          <span className="truncate">Leituras ({data.readings.length})</span>
         </button>
 
         <button
           type="button"
           onClick={() => handleTabChange('apportionment')}
-          className={`flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition-colors sm:text-sm cursor-pointer ${
+          className={`flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-lg px-2 py-1.5 text-[11px] font-semibold transition-colors sm:flex-row sm:gap-1.5 sm:text-sm cursor-pointer ${
             activeTab === 'apportionment'
               ? 'bg-primary text-primary-foreground shadow-xs'
               : 'text-muted-foreground hover:bg-muted'
           }`}
         >
           <Calculator className="size-4 shrink-0" />
-          <span>Rateio</span>
+          <span className="truncate">Rateio</span>
         </button>
       </div>
 

@@ -40,7 +40,7 @@ export function SelectContent({
         position={position}
         sideOffset={6}
         className={cn(
-          'relative z-50 max-h-80 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-lg',
+          'relative z-[60] max-h-80 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-lg',
           className,
         )}
         {...props}
