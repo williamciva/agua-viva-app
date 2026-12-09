@@ -999,6 +999,10 @@ export function LedgerPage() {
                     setActionError('Informe um valor de pagamento válido.');
                     return;
                   }
+                  if (!payDate) {
+                    setActionError('Informe a data do pagamento.');
+                    return;
+                  }
                   paymentMutation.mutate({
                     entry: payingEntry,
                     amountCents: cents,
@@ -1312,16 +1316,7 @@ export function LedgerPage() {
                           size="sm"
                           className="min-h-11 w-full justify-center sm:w-auto"
                           disabled={paymentMutation.isPending}
-                          onClick={() =>
-                            paymentMutation.mutate({
-                              entry,
-                              amountCents: remainingCents,
-                              paidAt: todayIso,
-                              method: 'pix',
-                              note: null,
-                              receiptFile: null,
-                            })
-                          }
+                          onClick={() => openPaymentPanel(entry)}
                         >
                           <Check className="size-4 shrink-0" />
                           <span className="truncate">Quitar</span>
