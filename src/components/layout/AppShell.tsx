@@ -60,7 +60,7 @@ export function AppShell() {
   return (
     <div className="min-h-dvh bg-background text-foreground md:flex">
       {/* Desktop Sidebar */}
-      <aside className="hidden md:flex md:w-64 md:shrink-0 md:flex-col md:border-r md:border-border md:bg-card">
+      <aside className="hidden md:sticky md:top-0 md:flex md:h-dvh md:w-64 md:shrink-0 md:flex-col md:border-r md:border-border md:bg-card">
         <div className="flex items-center gap-3 border-b border-border px-5 py-4">
           <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-xs">
             <Droplets className="size-5" aria-hidden="true" />
