@@ -130,10 +130,13 @@ export function PeriodsPage() {
               noValidate
             >
               <div className="space-y-1.5">
-                <Label htmlFor="period-id">Mês de referência (AAAA-MM)</Label>
+                <Label htmlFor="period-id" required>
+                  Mês de referência (AAAA-MM)
+                </Label>
                 <Input
                   id="period-id"
                   type="month"
+                  required
                   {...form.register('periodId')}
                 />
                 {form.formState.errors.periodId && (
@@ -144,7 +147,9 @@ export function PeriodsPage() {
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="period-kind">Tipo de período</Label>
+                <Label htmlFor="period-kind" required>
+                  Tipo de período
+                </Label>
                 <select
                   id="period-kind"
                   className="min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm"

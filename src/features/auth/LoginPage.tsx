@@ -250,7 +250,9 @@ export function LoginPage() {
             {mode === 'login' && (
               <form onSubmit={handleEmailLogin} className="space-y-4" noValidate>
                 <div className="space-y-1.5">
-                  <Label htmlFor="login-email">E-mail</Label>
+                  <Label htmlFor="login-email" required>
+                    E-mail
+                  </Label>
                   <Input
                     id="login-email"
                     type="email"
@@ -268,7 +270,9 @@ export function LoginPage() {
 
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <Label htmlFor="login-password">Senha</Label>
+                    <Label htmlFor="login-password" required>
+                      Senha
+                    </Label>
                     <button
                       type="button"
                       onClick={() => switchMode('reset')}
@@ -313,7 +317,9 @@ export function LoginPage() {
             {mode === 'signup' && (
               <form onSubmit={handleSignUp} className="space-y-4" noValidate>
                 <div className="space-y-1.5">
-                  <Label htmlFor="signup-name">Nome completo</Label>
+                  <Label htmlFor="signup-name" required>
+                    Nome completo
+                  </Label>
                   <Input
                     id="signup-name"
                     type="text"
@@ -330,7 +336,9 @@ export function LoginPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="signup-email">E-mail</Label>
+                  <Label htmlFor="signup-email" required>
+                    E-mail
+                  </Label>
                   <Input
                     id="signup-email"
                     type="email"
@@ -347,7 +355,9 @@ export function LoginPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="signup-password">Senha</Label>
+                  <Label htmlFor="signup-password" required>
+                    Senha
+                  </Label>
                   <Input
                     id="signup-password"
                     type="password"
@@ -364,7 +374,9 @@ export function LoginPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="signup-confirm">Confirmar senha</Label>
+                  <Label htmlFor="signup-confirm" required>
+                    Confirmar senha
+                  </Label>
                   <Input
                     id="signup-confirm"
                     type="password"
@@ -401,7 +413,9 @@ export function LoginPage() {
             {mode === 'reset' && (
               <form onSubmit={handleResetPassword} className="space-y-4" noValidate>
                 <div className="space-y-1.5">
-                  <Label htmlFor="reset-email">E-mail</Label>
+                  <Label htmlFor="reset-email" required>
+                    E-mail
+                  </Label>
                   <Input
                     id="reset-email"
                     type="email"

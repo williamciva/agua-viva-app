@@ -80,6 +80,9 @@ export function ApportionmentTab({
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ['period-detail', period.id] });
     void queryClient.invalidateQueries({ queryKey: ['periods-list'] });
+    void queryClient.invalidateQueries({ queryKey: ['ledger-workspace'] });
+    void queryClient.invalidateQueries({ queryKey: ['dashboard-data'] });
+    void queryClient.invalidateQueries({ queryKey: ['members-summary'] });
   };
 
   const closeMutation = useMutation({
@@ -266,9 +269,12 @@ export function ApportionmentTab({
           </CardHeader>
           <CardContent className="space-y-3">
             <div className="space-y-1.5">
-              <Label htmlFor="unlock-reason">Justificativa obrigatória (mín. 5 caracteres)</Label>
+              <Label htmlFor="unlock-reason" required>
+                Justificativa (mín. 5 caracteres)
+              </Label>
               <Input
                 id="unlock-reason"
+                required
                 value={unlockReason}
                 onChange={(e) => setUnlockReason(e.target.value)}
                 placeholder="Ex.: Correção de leitura digitada incorretamente"

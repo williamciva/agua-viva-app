@@ -579,6 +579,13 @@ export interface Database {
         };
         Returns: string;
       };
+      cancel_ledger_entry: {
+        Args: {
+          p_entry_id: string;
+          p_reason: string;
+        };
+        Returns: undefined;
+      };
       reverse_ledger_entry: {
         Args: {
           p_entry_id: string;

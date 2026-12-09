@@ -167,9 +167,12 @@ export function SettingsPage() {
               className="grid grid-cols-1 gap-4 sm:grid-cols-2"
             >
               <div className="space-y-1.5">
-                <Label htmlFor="assoc-name">Nome da associação</Label>
+                <Label htmlFor="assoc-name" required>
+                  Nome da associação
+                </Label>
                 <Input
                   id="assoc-name"
+                  required
                   value={associationName}
                   disabled={!isSuperAdmin}
                   onChange={(e) => setAssociationName(e.target.value)}
@@ -177,11 +180,14 @@ export function SettingsPage() {
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="due-days">Prazo padrão de vencimento (dias)</Label>
+                <Label htmlFor="due-days" required>
+                  Prazo padrão de vencimento (dias)
+                </Label>
                 <Input
                   id="due-days"
                   type="number"
                   min={1}
+                  required
                   inputMode="numeric"
                   value={defaultDueDays}
                   disabled={!isSuperAdmin}

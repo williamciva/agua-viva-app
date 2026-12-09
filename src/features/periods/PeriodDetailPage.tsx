@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   ArrowLeft,
@@ -25,8 +25,16 @@ type PeriodTab = 'costs' | 'readings' | 'apportionment';
 
 export function PeriodDetailPage() {
   const { periodId } = useParams<{ periodId: string }>();
+  const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<PeriodTab>('readings');
   const [previewAttachment, setPreviewAttachment] = useState<AttachmentRecord | null>(null);
+
+  const handleTabChange = (nextTab: PeriodTab) => {
+    setActiveTab(nextTab);
+    if (periodId) {
+      void queryClient.invalidateQueries({ queryKey: ['period-detail', periodId] });
+    }
+  };
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['period-detail', periodId],
@@ -107,7 +115,7 @@ export function PeriodDetailPage() {
       <div className="grid grid-cols-3 gap-2 rounded-xl border border-border bg-card p-1">
         <button
           type="button"
-          onClick={() => setActiveTab('costs')}
+          onClick={() => handleTabChange('costs')}
           className={`flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition-colors sm:text-sm cursor-pointer ${
             activeTab === 'costs'
               ? 'bg-primary text-primary-foreground shadow-xs'
@@ -120,7 +128,7 @@ export function PeriodDetailPage() {
 
         <button
           type="button"
-          onClick={() => setActiveTab('readings')}
+          onClick={() => handleTabChange('readings')}
           className={`flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition-colors sm:text-sm cursor-pointer ${
             activeTab === 'readings'
               ? 'bg-primary text-primary-foreground shadow-xs'
@@ -133,7 +141,7 @@ export function PeriodDetailPage() {
 
         <button
           type="button"
-          onClick={() => setActiveTab('apportionment')}
+          onClick={() => handleTabChange('apportionment')}
           className={`flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition-colors sm:text-sm cursor-pointer ${
             activeTab === 'apportionment'
               ? 'bg-primary text-primary-foreground shadow-xs'

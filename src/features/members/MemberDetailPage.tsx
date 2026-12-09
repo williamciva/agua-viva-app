@@ -182,11 +182,15 @@ export function MemberDetailPage() {
               noValidate
             >
               <div className="space-y-1.5">
-                <Label htmlFor="edit-name">Nome</Label>
-                <Input id="edit-name" {...form.register('name')} />
+                <Label htmlFor="edit-name" required>
+                  Nome
+                </Label>
+                <Input id="edit-name" required {...form.register('name')} />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="edit-type">Tipo</Label>
+                <Label htmlFor="edit-type" required>
+                  Tipo
+                </Label>
                 <select
                   id="edit-type"
                   className="min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm"
@@ -353,7 +357,11 @@ export function MemberDetailPage() {
                                   : 'secondary'
                           }
                         >
-                          {getLedgerStatusLabel(computedStatus)}
+                          {computedStatus === 'cancelled'
+                            ? entry.paid_cents > 0
+                              ? 'Estornado'
+                              : 'Cancelado'
+                            : getLedgerStatusLabel(computedStatus)}
                         </Badge>
                       )}
                     </div>

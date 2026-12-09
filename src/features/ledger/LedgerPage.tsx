@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
+  Ban,
   Check,
   CheckCircle2,
   Copy,
@@ -50,6 +51,7 @@ import { downloadCsvFile } from '@/lib/download';
 import type { AttachmentRecord } from '@/services/attachments';
 import type { LedgerDirection, LedgerEntryType, PaymentMethod } from '@/services/supabase';
 import {
+  cancelLedgerEntryRpc,
   closePeriodAccountingRpc,
   createManualLedgerEntry,
   fetchLedgerWorkspace,
@@ -61,7 +63,8 @@ import {
   type PeriodRow,
 } from './ledgerService';
 
-type StatusFilter = 'all' | 'open' | 'paid' | 'overdue' | 'cancelled';
+type StatusFilter = 'all' | 'unpaid' | 'paid' | 'overdue' | 'cancelled';
+type LedgerSortBy = 'recent' | 'name_asc' | 'name_desc' | 'amount_desc' | 'amount_asc';
 
 export function LedgerPage() {
   const queryClient = useQueryClient();
@@ -76,6 +79,7 @@ export function LedgerPage() {
   const [selectedPeriodId, setSelectedPeriodId] = useState<string>('latest');
   const [selectedMemberId, setSelectedMemberId] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [sortBy, setSortBy] = useState<LedgerSortBy>('name_asc');
 
   const [actionError, setActionError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -89,10 +93,14 @@ export function LedgerPage() {
   const [payNote, setPayNote] = useState('');
   const [payReceiptFile, setPayReceiptFile] = useState<File | null>(null);
 
-  // Reversal panel state
+  // Reversal panel state (only for paid/partial entries)
   const [reversingEntry, setReversingEntry] = useState<LedgerEntryRow | null>(null);
   const [reverseReason, setReverseReason] = useState('');
   const [reopenCharge, setReopenCharge] = useState(true);
+
+  // Cancellation panel state (only for unpaid entries)
+  const [cancellingEntry, setCancellingEntry] = useState<LedgerEntryRow | null>(null);
+  const [cancelReason, setCancelReason] = useState('');
 
   // Manual entry panel state
   const [showManualForm, setShowManualForm] = useState(false);
@@ -135,7 +143,7 @@ export function LedgerPage() {
 
   const filteredEntries = useMemo(() => {
     const list = data?.entries ?? [];
-    return list.filter((entry) => {
+    const filtered = list.filter((entry) => {
       if (resolvedPeriodId !== 'all' && entry.period_id !== resolvedPeriodId) {
         return false;
       }
@@ -152,21 +160,40 @@ export function LedgerPage() {
         },
         todayIso,
       );
-      if (statusFilter === 'open' && !['pending', 'partial', 'overdue'].includes(computed)) {
+      if (statusFilter === 'unpaid' && !['pending', 'partial', 'overdue'].includes(computed)) {
         return false;
       }
-      if (statusFilter === 'paid' && computed !== 'paid') {
+      if (statusFilter === 'paid' && (computed !== 'paid' || entry.type === 'reversal')) {
         return false;
       }
       if (statusFilter === 'overdue' && computed !== 'overdue') {
         return false;
       }
-      if (statusFilter === 'cancelled' && computed !== 'cancelled') {
+      if (statusFilter === 'cancelled' && computed !== 'cancelled' && entry.type !== 'reversal') {
         return false;
       }
       return true;
     });
-  }, [data?.entries, resolvedPeriodId, selectedMemberId, statusFilter, todayIso]);
+
+    const sorted = [...filtered];
+    sorted.sort((a, b) => {
+      const nameA = membersById.get(a.member_id)?.name ?? a.member_id;
+      const nameB = membersById.get(b.member_id)?.name ?? b.member_id;
+      switch (sortBy) {
+        case 'name_asc':
+          return nameA.localeCompare(nameB, 'pt-BR') || b.created_at.localeCompare(a.created_at);
+        case 'name_desc':
+          return nameB.localeCompare(nameA, 'pt-BR') || b.created_at.localeCompare(a.created_at);
+        case 'amount_desc':
+          return b.amount_cents - a.amount_cents || nameA.localeCompare(nameB, 'pt-BR');
+        case 'amount_asc':
+          return a.amount_cents - b.amount_cents || nameA.localeCompare(nameB, 'pt-BR');
+        case 'recent':
+          return b.created_at.localeCompare(a.created_at);
+      }
+    });
+    return sorted;
+  }, [data?.entries, resolvedPeriodId, selectedMemberId, statusFilter, sortBy, membersById, todayIso]);
 
   const summary = useMemo(
     () =>
@@ -186,7 +213,9 @@ export function LedgerPage() {
   const invalidateAll = () => {
     void queryClient.invalidateQueries({ queryKey: ['ledger-workspace'] });
     void queryClient.invalidateQueries({ queryKey: ['periods-list'] });
+    void queryClient.invalidateQueries({ queryKey: ['period-detail'] });
     void queryClient.invalidateQueries({ queryKey: ['members-summary'] });
+    void queryClient.invalidateQueries({ queryKey: ['dashboard-data'] });
   };
 
   const paymentMutation = useMutation({
@@ -252,6 +281,25 @@ export function LedgerPage() {
     },
     onError: (err) => {
       setActionError(err instanceof Error ? err.message : 'Erro ao criar lançamento.');
+    },
+  });
+
+  const cancelMutation = useMutation({
+    mutationFn: async () => {
+      if (!cancellingEntry) throw new Error('Nenhum lançamento selecionado.');
+      return cancelLedgerEntryRpc({
+        entryId: cancellingEntry.id,
+        reason: cancelReason,
+      });
+    },
+    onSuccess: () => {
+      setActionError(null);
+      setCancellingEntry(null);
+      setCancelReason('');
+      invalidateAll();
+    },
+    onError: (err) => {
+      setActionError(err instanceof Error ? err.message : 'Erro ao cancelar cobrança.');
     },
   });
 
@@ -493,56 +541,80 @@ export function LedgerPage() {
         </div>
       </div>
 
-      {/* Filters */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div className="space-y-1">
-          <Label htmlFor="filter-period">Período</Label>
-          <select
-            id="filter-period"
-            value={resolvedPeriodId}
-            onChange={(e) => setSelectedPeriodId(e.target.value)}
-            className="min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm"
-          >
-            <option value="all">Todos os períodos</option>
-            {(data?.periods ?? []).map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.label} {p.accounting_locked ? '(Fechado)' : '(Aberto)'}
-              </option>
-            ))}
-          </select>
+      {/* Filters & Sorting */}
+      <div className="space-y-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="space-y-1">
+            <Label htmlFor="filter-period">Período</Label>
+            <select
+              id="filter-period"
+              value={resolvedPeriodId}
+              onChange={(e) => setSelectedPeriodId(e.target.value)}
+              className="min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm"
+            >
+              <option value="all">Todos os períodos</option>
+              {(data?.periods ?? []).map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label} {p.accounting_locked ? '(Fechado)' : '(Aberto)'}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-1">
+            <Label htmlFor="filter-member">Sócio</Label>
+            <select
+              id="filter-member"
+              value={selectedMemberId}
+              onChange={(e) => setSelectedMemberId(e.target.value)}
+              className="min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm"
+            >
+              <option value="all">Todos os sócios</option>
+              {(data?.members ?? []).map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-1">
+            <Label htmlFor="ledger-sort">Ordenar por</Label>
+            <select
+              id="ledger-sort"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as LedgerSortBy)}
+              className="min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm"
+            >
+              <option value="name_asc">Nome (A → Z)</option>
+              <option value="name_desc">Nome (Z → A)</option>
+              <option value="amount_desc">Maior valor</option>
+              <option value="amount_asc">Menor valor</option>
+              <option value="recent">Mais recentes</option>
+            </select>
+          </div>
         </div>
 
-        <div className="space-y-1">
-          <Label htmlFor="filter-member">Sócio</Label>
-          <select
-            id="filter-member"
-            value={selectedMemberId}
-            onChange={(e) => setSelectedMemberId(e.target.value)}
-            className="min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm"
-          >
-            <option value="all">Todos os sócios</option>
-            {(data?.members ?? []).map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="space-y-1">
-          <Label htmlFor="filter-status">Situação</Label>
-          <select
-            id="filter-status"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
-            className="min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm"
-          >
-            <option value="all">Todas</option>
-            <option value="open">Em aberto / Parcial / Vencido</option>
-            <option value="paid">Pagos</option>
-            <option value="overdue">Vencidos</option>
-            <option value="cancelled">Estornados</option>
-          </select>
+        <div className="flex flex-wrap gap-2">
+          {(
+            [
+              { value: 'all', label: 'Todos' },
+              { value: 'unpaid', label: 'Não pagos' },
+              { value: 'paid', label: 'Pagos' },
+              { value: 'overdue', label: 'Vencidos' },
+              { value: 'cancelled', label: 'Cancelados / Estornados' },
+            ] as const
+          ).map((tab) => (
+            <Button
+              key={tab.value}
+              type="button"
+              size="sm"
+              variant={statusFilter === tab.value ? 'default' : 'outline'}
+              onClick={() => setStatusFilter(tab.value)}
+            >
+              {tab.label}
+            </Button>
+          ))}
         </div>
       </div>
 
@@ -647,9 +719,12 @@ export function LedgerPage() {
           </CardHeader>
           <CardContent className="space-y-3">
             <div className="space-y-1.5">
-              <Label htmlFor="unlock-acc-reason">Justificativa obrigatória (mín. 5 caracteres)</Label>
+              <Label htmlFor="unlock-acc-reason" required>
+                Justificativa (mín. 5 caracteres)
+              </Label>
               <Input
                 id="unlock-acc-reason"
+                required
                 value={unlockReason}
                 onChange={(e) => setUnlockReason(e.target.value)}
                 placeholder="Ex.: Registro de comprovante recebido em atraso"
@@ -706,9 +781,12 @@ export function LedgerPage() {
               className="grid grid-cols-1 gap-3 sm:grid-cols-2"
             >
               <div className="space-y-1">
-                <Label htmlFor="manual-member">Sócio</Label>
+                <Label htmlFor="manual-member" required>
+                  Sócio
+                </Label>
                 <select
                   id="manual-member"
+                  required
                   value={manualMemberId}
                   onChange={(e) => setManualMemberId(e.target.value)}
                   className="min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm"
@@ -722,9 +800,12 @@ export function LedgerPage() {
               </div>
 
               <div className="space-y-1">
-                <Label htmlFor="manual-type">Tipo</Label>
+                <Label htmlFor="manual-type" required>
+                  Tipo
+                </Label>
                 <select
                   id="manual-type"
+                  required
                   value={manualType}
                   onChange={(e) =>
                     setManualType(e.target.value as Exclude<LedgerEntryType, 'rateio' | 'reversal'>)
@@ -738,11 +819,14 @@ export function LedgerPage() {
               </div>
 
               <div className="space-y-1">
-                <Label htmlFor="manual-amount">Valor (R$)</Label>
+                <Label htmlFor="manual-amount" required>
+                  Valor (R$)
+                </Label>
                 <Input
                   id="manual-amount"
                   type="text"
                   inputMode="decimal"
+                  required
                   value={manualAmountInput}
                   onChange={(e) => setManualAmountInput(e.target.value)}
                   placeholder="25,00"
@@ -750,19 +834,25 @@ export function LedgerPage() {
               </div>
 
               <div className="space-y-1">
-                <Label htmlFor="manual-due">Vencimento</Label>
+                <Label htmlFor="manual-due" required>
+                  Vencimento
+                </Label>
                 <Input
                   id="manual-due"
                   type="date"
+                  required
                   value={manualDueDate}
                   onChange={(e) => setManualDueDate(e.target.value)}
                 />
               </div>
 
               <div className="space-y-1 sm:col-span-2">
-                <Label htmlFor="manual-reason">Justificativa obrigatória</Label>
+                <Label htmlFor="manual-reason" required>
+                  Justificativa (mín. 5 caracteres)
+                </Label>
                 <Input
                   id="manual-reason"
+                  required
                   value={manualReason}
                   onChange={(e) => setManualReason(e.target.value)}
                   placeholder="Ex.: Taxa de religação ou conserto individual"
@@ -802,21 +892,27 @@ export function LedgerPage() {
           </CardHeader>
           <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1">
-              <Label htmlFor="pay-amount">Valor recebido (R$)</Label>
+              <Label htmlFor="pay-amount" required>
+                Valor recebido (R$)
+              </Label>
               <Input
                 id="pay-amount"
                 type="text"
                 inputMode="decimal"
+                required
                 value={payAmountInput}
                 onChange={(e) => setPayAmountInput(e.target.value)}
               />
             </div>
 
             <div className="space-y-1">
-              <Label htmlFor="pay-date">Data do pagamento</Label>
+              <Label htmlFor="pay-date" required>
+                Data do pagamento
+              </Label>
               <Input
                 id="pay-date"
                 type="date"
+                required
                 value={payDate}
                 onChange={(e) => setPayDate(e.target.value)}
               />
@@ -887,7 +983,51 @@ export function LedgerPage() {
         </Card>
       )}
 
-      {/* Reversal Panel */}
+      {/* Cancellation Panel (unpaid entries only) */}
+      {cancellingEntry && (
+        <Card className="border-amber-300">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base text-amber-800 dark:text-amber-300">
+              <Ban className="size-4" />
+              Cancelar cobrança — {membersById.get(cancellingEntry.member_id)?.name}
+            </CardTitle>
+            <CardDescription>
+              Esta cobrança ainda não foi paga ({formatCurrencyBrl(cancellingEntry.amount_cents)}).
+              Ao cancelar, ela sairá das pendências e ficará registrada no histórico de
+              cancelamento e na auditoria.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div className="space-y-1">
+              <Label htmlFor="cancel-reason" required>
+                Motivo do cancelamento (mín. 5 caracteres)
+              </Label>
+              <Input
+                id="cancel-reason"
+                required
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                placeholder="Ex.: Cobrança duplicada ou unidade isenta"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setCancellingEntry(null)}>
+                Voltar
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                disabled={cancelMutation.isPending}
+                onClick={() => cancelMutation.mutate()}
+              >
+                {cancelMutation.isPending ? 'Cancelando...' : 'Confirmar cancelamento'}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Reversal Panel (paid/partial entries only) */}
       {reversingEntry && (
         <Card className="border-red-300">
           <CardHeader>
@@ -902,9 +1042,12 @@ export function LedgerPage() {
           </CardHeader>
           <CardContent className="space-y-3">
             <div className="space-y-1">
-              <Label htmlFor="reverse-reason">Justificativa obrigatória (mín. 5 caracteres)</Label>
+              <Label htmlFor="reverse-reason" required>
+                Justificativa (mín. 5 caracteres)
+              </Label>
               <Input
                 id="reverse-reason"
+                required
                 value={reverseReason}
                 onChange={(e) => setReverseReason(e.target.value)}
                 placeholder="Ex.: Baixa feita por engano / pagamento não realizado"
@@ -985,7 +1128,16 @@ export function LedgerPage() {
               entry.direction === 'debit' &&
               entry.status !== 'cancelled' &&
               remainingCents > 0;
-            const canReverse = entryUnlocked && entry.status !== 'cancelled' && entry.type !== 'reversal';
+            const canCancel =
+              entryUnlocked &&
+              entry.status !== 'cancelled' &&
+              entry.type !== 'reversal' &&
+              entry.paid_cents === 0;
+            const canReverse =
+              entryUnlocked &&
+              entry.status !== 'cancelled' &&
+              entry.type !== 'reversal' &&
+              entry.paid_cents > 0;
 
             const whatsappMsg = buildEntryWhatsAppMessage(entry);
             const whatsappHref = buildWhatsAppUrl(whatsappMsg, member?.phone);
@@ -1015,7 +1167,11 @@ export function LedgerPage() {
                                     : 'secondary'
                             }
                           >
-                            {getLedgerStatusLabel(computedStatus)}
+                            {computedStatus === 'cancelled'
+                              ? entry.paid_cents > 0
+                                ? 'Estornado'
+                                : 'Cancelado'
+                              : getLedgerStatusLabel(computedStatus)}
                           </Badge>
                         )}
                       </div>
@@ -1109,6 +1265,24 @@ export function LedgerPage() {
                       </>
                     )}
 
+                    {canCancel && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="min-h-11 text-destructive hover:text-destructive"
+                        onClick={() => {
+                          setActionError(null);
+                          setReversingEntry(null);
+                          setCancellingEntry(entry);
+                          setCancelReason('');
+                        }}
+                      >
+                        <Ban className="size-4" />
+                        Cancelar cobrança
+                      </Button>
+                    )}
+
                     {canReverse && (
                       <Button
                         type="button"
@@ -1117,9 +1291,10 @@ export function LedgerPage() {
                         className="min-h-11 text-destructive hover:text-destructive"
                         onClick={() => {
                           setActionError(null);
+                          setCancellingEntry(null);
                           setReversingEntry(entry);
                           setReverseReason('');
-                          setReopenCharge(entry.paid_cents > 0);
+                          setReopenCharge(true);
                         }}
                       >
                         <RotateCcw className="size-4" />

@@ -1,5 +1,5 @@
 import type { Session } from '@supabase/supabase-js';
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { getSupabaseClientOrNull } from '@/services/supabase';
 import {
   AuthContext,
@@ -16,6 +16,7 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<ProfileRow | null>(null);
   const [linkedMemberIds, setLinkedMemberIds] = useState<readonly string[]>([]);
+  const loadedUserIdRef = useRef<string | null>(null);
 
   const loadProfileData = useCallback(
     async (userId: string) => {
@@ -33,6 +34,7 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
         setProfile(null);
       } else {
         setProfile(profileRes.data);
+        loadedUserIdRef.current = userId;
       }
 
       if (linksRes.error) {
@@ -86,13 +88,17 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
       }
       setSession(nextSession);
       if (nextSession?.user) {
-        setLoading(true);
+        const isSameLoadedUser = loadedUserIdRef.current === nextSession.user.id;
+        if (!isSameLoadedUser) {
+          setLoading(true);
+        }
         void loadProfileData(nextSession.user.id).finally(() => {
-          if (isMounted) {
+          if (isMounted && !isSameLoadedUser) {
             setLoading(false);
           }
         });
       } else {
+        loadedUserIdRef.current = null;
         setProfile(null);
         setLinkedMemberIds([]);
         setLoading(false);

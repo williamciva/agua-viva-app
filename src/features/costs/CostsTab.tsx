@@ -140,9 +140,12 @@ export function CostsTab({
               className="grid grid-cols-1 gap-3 sm:grid-cols-4"
             >
               <div className="space-y-1">
-                <Label htmlFor="cost-category">Categoria</Label>
+                <Label htmlFor="cost-category" required>
+                  Categoria
+                </Label>
                 <select
                   id="cost-category"
+                  required
                   value={category}
                   onChange={(e) => setCategory(e.target.value as CostCategory)}
                   className="min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm"
@@ -155,9 +158,12 @@ export function CostsTab({
               </div>
 
               <div className="space-y-1 sm:col-span-2">
-                <Label htmlFor="cost-desc">Descrição</Label>
+                <Label htmlFor="cost-desc" required>
+                  Descrição
+                </Label>
                 <Input
                   id="cost-desc"
+                  required
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Ex.: Conta de energia elétrica"
@@ -165,11 +171,14 @@ export function CostsTab({
               </div>
 
               <div className="space-y-1">
-                <Label htmlFor="cost-amount">Valor (R$)</Label>
+                <Label htmlFor="cost-amount" required>
+                  Valor (R$)
+                </Label>
                 <Input
                   id="cost-amount"
                   type="text"
                   inputMode="decimal"
+                  required
                   value={amountInput}
                   onChange={(e) => setAmountInput(e.target.value)}
                   placeholder="223,36"

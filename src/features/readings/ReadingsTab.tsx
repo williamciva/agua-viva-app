@@ -4,6 +4,7 @@ import {
   Check,
   Lock,
   Save,
+  Search,
   Wrench,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -316,11 +317,14 @@ function ReadingMemberCard({
           <div className="space-y-3">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="space-y-1">
-                <Label htmlFor={`reading-${member.id}`}>Leitura atual (m³)</Label>
+                <Label htmlFor={`reading-${member.id}`} required>
+                  Leitura atual (m³)
+                </Label>
                 <Input
                   id={`reading-${member.id}`}
                   type="text"
                   inputMode="decimal"
+                  required
                   value={currentInput}
                   onChange={(e) => {
                     setCurrentInput(e.target.value);
@@ -368,22 +372,28 @@ function ReadingMemberCard({
             {meterReplaced && (
               <div className="grid grid-cols-1 gap-3 rounded-lg border border-border bg-muted/30 p-3 sm:grid-cols-2">
                 <div className="space-y-1">
-                  <Label htmlFor={`old-final-${member.id}`}>Leitura final do relógio antigo (m³)</Label>
+                  <Label htmlFor={`old-final-${member.id}`} required>
+                    Leitura final do relógio antigo (m³)
+                  </Label>
                   <Input
                     id={`old-final-${member.id}`}
                     type="text"
                     inputMode="decimal"
+                    required
                     value={prevFinalInput}
                     onChange={(e) => setPrevFinalInput(e.target.value)}
                     placeholder="Última marcação antes da troca"
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label htmlFor={`new-init-${member.id}`}>Leitura inicial do relógio novo (m³)</Label>
+                  <Label htmlFor={`new-init-${member.id}`} required>
+                    Leitura inicial do relógio novo (m³)
+                  </Label>
                   <Input
                     id={`new-init-${member.id}`}
                     type="text"
                     inputMode="decimal"
+                    required
                     value={newInitInput}
                     onChange={(e) => setNewInitInput(e.target.value)}
                     placeholder="0,000"
@@ -498,6 +508,15 @@ function ReadingMemberCard({
   );
 }
 
+type ReadingsSortBy =
+  | 'name_asc'
+  | 'name_desc'
+  | 'reading_desc'
+  | 'reading_asc'
+  | 'consumption_desc'
+  | 'consumption_asc'
+  | 'pending_first';
+
 export function ReadingsTab({
   period,
   members,
@@ -511,6 +530,9 @@ export function ReadingsTab({
   const { isAdmin, profile } = useAuth();
   const canEdit = isAdmin && !period.readings_locked;
 
+  const [sortBy, setSortBy] = useState<ReadingsSortBy>('name_asc');
+  const [search, setSearch] = useState('');
+
   const readingsByMemberId = useMemo(() => {
     const map = new Map<string, ReadingRow>();
     for (const r of readings) {
@@ -519,25 +541,98 @@ export function ReadingsTab({
     return map;
   }, [readings]);
 
-  const visibleMembers = useMemo(
-    () => members.filter((m) => m.active || readingsByMemberId.has(m.id)),
-    [members, readingsByMemberId],
-  );
+  const visibleMembers = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    const filtered = members.filter((m) => {
+      if (!m.active && !readingsByMemberId.has(m.id)) {
+        return false;
+      }
+      if (term.length > 0 && !m.name.toLowerCase().includes(term)) {
+        return false;
+      }
+      return true;
+    });
+
+    const sorted = [...filtered];
+    sorted.sort((a, b) => {
+      const readA = readingsByMemberId.get(a.id);
+      const readB = readingsByMemberId.get(b.id);
+      const currA = readA?.current_reading_liters ?? previousReadingByMember.get(a.id) ?? 0;
+      const currB = readB?.current_reading_liters ?? previousReadingByMember.get(b.id) ?? 0;
+      const consA = readA?.consumption_liters ?? -1;
+      const consB = readB?.consumption_liters ?? -1;
+
+      switch (sortBy) {
+        case 'name_asc':
+          return a.name.localeCompare(b.name, 'pt-BR');
+        case 'name_desc':
+          return b.name.localeCompare(a.name, 'pt-BR');
+        case 'reading_desc':
+          return currB - currA || a.name.localeCompare(b.name, 'pt-BR');
+        case 'reading_asc':
+          return currA - currB || a.name.localeCompare(b.name, 'pt-BR');
+        case 'consumption_desc':
+          return consB - consA || a.name.localeCompare(b.name, 'pt-BR');
+        case 'consumption_asc':
+          return consA - consB || a.name.localeCompare(b.name, 'pt-BR');
+        case 'pending_first': {
+          const pendA = readA ? 1 : 0;
+          const pendB = readB ? 1 : 0;
+          return pendA - pendB || a.name.localeCompare(b.name, 'pt-BR');
+        }
+      }
+    });
+    return sorted;
+  }, [members, readingsByMemberId, previousReadingByMember, sortBy, search]);
 
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ['period-detail', period.id] });
+    void queryClient.invalidateQueries({ queryKey: ['periods-list'] });
+    void queryClient.invalidateQueries({ queryKey: ['dashboard-data'] });
   };
 
   return (
     <div className="space-y-3">
       {period.readings_locked && (
-        <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+        <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
           <Lock className="size-4 shrink-0" />
           <span>
             Leituras fechadas: edições e novos anexos de hidrômetros estão bloqueados.
           </span>
         </div>
       )}
+
+      {/* Search & Sort bar */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="relative">
+          <Search
+            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <Input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Buscar sócio..."
+            className="pl-9"
+          />
+        </div>
+
+        <select
+          aria-label="Ordenar leituras"
+          value={sortBy}
+          onChange={(e) => setSortBy(e.target.value as ReadingsSortBy)}
+          className="min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm"
+        >
+          <option value="name_asc">Ordenar: Nome (A → Z)</option>
+          <option value="name_desc">Ordenar: Nome (Z → A)</option>
+          <option value="reading_desc">Ordenar: Maior leitura (m³)</option>
+          <option value="reading_asc">Ordenar: Menor leitura (m³)</option>
+          <option value="consumption_desc">Ordenar: Maior consumo (m³)</option>
+          <option value="consumption_asc">Ordenar: Menor consumo (m³)</option>
+          <option value="pending_first">Ordenar: Pendentes primeiro</option>
+        </select>
+      </div>
 
       {visibleMembers.map((member) => {
         const existingReading = readingsByMemberId.get(member.id);

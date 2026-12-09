@@ -192,6 +192,26 @@ export async function createManualLedgerEntry(params: {
   return data;
 }
 
+export async function cancelLedgerEntryRpc(params: {
+  readonly entryId: string;
+  readonly reason: string;
+}): Promise<void> {
+  const check = validateManualEntryReason(params.reason);
+  if (!check.valid) {
+    throw new Error(check.error ?? 'Justificativa inválida.');
+  }
+
+  const supabase = getSupabaseClient();
+  const { error } = await supabase.rpc('cancel_ledger_entry', {
+    p_entry_id: params.entryId,
+    p_reason: params.reason.trim(),
+  });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
 export async function reverseLedgerEntryRpc(params: {
   readonly entryId: string;
   readonly reason: string;

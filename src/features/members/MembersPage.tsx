@@ -131,15 +131,24 @@ export function MembersPage() {
               noValidate
             >
               <div className="space-y-1.5">
-                <Label htmlFor="member-name">Nome da unidade / sócio</Label>
-                <Input id="member-name" placeholder="Ex.: Maria Silva" {...form.register('name')} />
+                <Label htmlFor="member-name" required>
+                  Nome da unidade / sócio
+                </Label>
+                <Input
+                  id="member-name"
+                  required
+                  placeholder="Ex.: Maria Silva"
+                  {...form.register('name')}
+                />
                 {form.formState.errors.name && (
                   <p className="text-xs text-destructive">{form.formState.errors.name.message}</p>
                 )}
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="member-type">Tipo de unidade</Label>
+                <Label htmlFor="member-type" required>
+                  Tipo de unidade
+                </Label>
                 <select
                   id="member-type"
                   className="min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm"
