@@ -339,19 +339,23 @@ export function MemberDetailPage() {
                         {formatPeriodLabel(entry.period_id)}
                       </span>
                       <Badge variant="outline">{getLedgerEntryTypeLabel(entry.type)}</Badge>
-                      <Badge
-                        variant={
-                          computedStatus === 'paid'
-                            ? 'success'
-                            : computedStatus === 'overdue'
-                              ? 'destructive'
-                              : computedStatus === 'partial'
-                                ? 'warning'
-                                : 'secondary'
-                        }
-                      >
-                        {getLedgerStatusLabel(computedStatus)}
-                      </Badge>
+                      {entry.type === 'reversal' || entry.direction === 'credit' ? (
+                        <Badge variant="outline">Aplicado</Badge>
+                      ) : (
+                        <Badge
+                          variant={
+                            computedStatus === 'paid'
+                              ? 'success'
+                              : computedStatus === 'overdue'
+                                ? 'destructive'
+                                : computedStatus === 'partial'
+                                  ? 'warning'
+                                  : 'secondary'
+                          }
+                        >
+                          {getLedgerStatusLabel(computedStatus)}
+                        </Badge>
+                      )}
                     </div>
                     <p className="text-xs text-muted-foreground">
                       Vencimento: {formatDatePtBr(entry.due_date)}

@@ -92,6 +92,7 @@ export function LedgerPage() {
   // Reversal panel state
   const [reversingEntry, setReversingEntry] = useState<LedgerEntryRow | null>(null);
   const [reverseReason, setReverseReason] = useState('');
+  const [reopenCharge, setReopenCharge] = useState(true);
 
   // Manual entry panel state
   const [showManualForm, setShowManualForm] = useState(false);
@@ -260,12 +261,14 @@ export function LedgerPage() {
       return reverseLedgerEntryRpc({
         entryId: reversingEntry.id,
         reason: reverseReason,
+        reopenCharge: reversingEntry.direction === 'debit' && reopenCharge,
       });
     },
     onSuccess: () => {
       setActionError(null);
       setReversingEntry(null);
       setReverseReason('');
+      setReopenCharge(true);
       invalidateAll();
     },
     onError: (err) => {
@@ -904,9 +907,31 @@ export function LedgerPage() {
                 id="reverse-reason"
                 value={reverseReason}
                 onChange={(e) => setReverseReason(e.target.value)}
-                placeholder="Ex.: Cobrança duplicada ou acerto de hidrômetro"
+                placeholder="Ex.: Baixa feita por engano / pagamento não realizado"
               />
             </div>
+
+            {reversingEntry.direction === 'debit' && (
+              <label className="flex min-h-11 items-start gap-2.5 rounded-lg border border-border bg-muted/40 p-3 text-sm cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={reopenCharge}
+                  onChange={(e) => setReopenCharge(e.target.checked)}
+                  className="mt-0.5 size-4"
+                />
+                <span>
+                  <strong className="block font-medium text-foreground">
+                    Reabrir cobrança em aberto ({formatCurrencyBrl(reversingEntry.amount_cents)})
+                  </strong>
+                  <span className="text-xs text-muted-foreground">
+                    Cria automaticamente um novo débito pendente com o mesmo valor e vencimento (
+                    {formatDatePtBr(reversingEntry.due_date)}). Desmarque apenas se quiser cancelar
+                    a cobrança de vez.
+                  </span>
+                </span>
+              </label>
+            )}
+
             <div className="flex justify-end gap-2">
               <Button type="button" variant="outline" onClick={() => setReversingEntry(null)}>
                 Cancelar
@@ -976,19 +1001,23 @@ export function LedgerPage() {
                         </p>
                         <Badge variant="outline">{period?.label ?? entry.period_id}</Badge>
                         <Badge variant="outline">{getLedgerEntryTypeLabel(entry.type)}</Badge>
-                        <Badge
-                          variant={
-                            computedStatus === 'paid'
-                              ? 'success'
-                              : computedStatus === 'overdue'
-                                ? 'destructive'
-                                : computedStatus === 'partial'
-                                  ? 'warning'
-                                  : 'secondary'
-                          }
-                        >
-                          {getLedgerStatusLabel(computedStatus)}
-                        </Badge>
+                        {entry.type === 'reversal' || entry.direction === 'credit' ? (
+                          <Badge variant="outline">Aplicado</Badge>
+                        ) : (
+                          <Badge
+                            variant={
+                              computedStatus === 'paid'
+                                ? 'success'
+                                : computedStatus === 'overdue'
+                                  ? 'destructive'
+                                  : computedStatus === 'partial'
+                                    ? 'warning'
+                                    : 'secondary'
+                            }
+                          >
+                            {getLedgerStatusLabel(computedStatus)}
+                          </Badge>
+                        )}
                       </div>
                       <p className="text-xs text-muted-foreground">
                         Vencimento: {formatDatePtBr(entry.due_date)}
@@ -1090,6 +1119,7 @@ export function LedgerPage() {
                           setActionError(null);
                           setReversingEntry(entry);
                           setReverseReason('');
+                          setReopenCharge(entry.paid_cents > 0);
                         }}
                       >
                         <RotateCcw className="size-4" />

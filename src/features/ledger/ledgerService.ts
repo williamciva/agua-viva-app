@@ -195,6 +195,7 @@ export async function createManualLedgerEntry(params: {
 export async function reverseLedgerEntryRpc(params: {
   readonly entryId: string;
   readonly reason: string;
+  readonly reopenCharge: boolean;
 }): Promise<string> {
   const check = validateManualEntryReason(params.reason);
   if (!check.valid) {
@@ -205,6 +206,7 @@ export async function reverseLedgerEntryRpc(params: {
   const { data, error } = await supabase.rpc('reverse_ledger_entry', {
     p_entry_id: params.entryId,
     p_reason: params.reason.trim(),
+    p_reopen_charge: params.reopenCharge,
   });
 
   if (error || !data) {

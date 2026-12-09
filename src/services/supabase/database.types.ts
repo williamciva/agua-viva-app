@@ -583,6 +583,7 @@ export interface Database {
         Args: {
           p_entry_id: string;
           p_reason: string;
+          p_reopen_charge?: boolean;
         };
         Returns: string;
       };
