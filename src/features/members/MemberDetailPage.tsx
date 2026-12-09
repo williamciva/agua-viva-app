@@ -360,23 +360,26 @@ export function MemberDetailPage() {
                 entry.type === 'reversal' ||
                 entryReversals.length > 0 ||
                 (computedStatus === 'cancelled' && entry.paid_cents > 0);
+              const isCancelledUnpaid = computedStatus === 'cancelled' && entry.paid_cents === 0;
               const isExtra =
                 entry.type === 'manual_debit' ||
                 entry.type === 'manual_credit' ||
                 entry.type === 'adjustment';
 
+              const cardAccentClass = isReversed
+                ? 'border-l-4 border-l-amber-500 bg-amber-50/30 dark:bg-amber-950/15'
+                : isCancelledUnpaid
+                  ? 'border-l-4 border-l-slate-400 opacity-80 dark:border-l-slate-600'
+                  : computedStatus === 'paid'
+                    ? 'border-l-4 border-l-emerald-500 bg-emerald-50/25 dark:bg-emerald-950/15'
+                    : computedStatus === 'overdue'
+                      ? 'border-l-4 border-l-red-500 bg-red-50/25 dark:bg-red-950/15'
+                      : 'border-l-4 border-l-orange-500 bg-orange-50/30 dark:bg-orange-950/15';
+
               return (
                 <div
                   key={entry.id}
-                  className={`space-y-2 rounded-lg border border-border p-3.5 ${
-                    isReversed
-                      ? 'border-l-4 border-l-amber-500 bg-amber-50/30 dark:bg-amber-950/15'
-                      : isExtra
-                        ? entry.direction === 'credit'
-                          ? 'border-l-4 border-l-emerald-500 bg-emerald-50/25 dark:bg-emerald-950/15'
-                          : 'border-l-4 border-l-sky-500 bg-sky-50/30 dark:bg-sky-950/20'
-                        : ''
-                  }`}
+                  className={`space-y-2 rounded-lg border border-border p-3.5 ${cardAccentClass}`}
                 >
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                     <div className="space-y-0.5">

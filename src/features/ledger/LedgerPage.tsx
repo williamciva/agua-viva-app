@@ -82,6 +82,7 @@ export function LedgerPage() {
   const [sortBy, setSortBy] = useState<LedgerSortBy>('name_asc');
 
   const [actionError, setActionError] = useState<string | null>(null);
+  const [dialogError, setDialogError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [previewAttachment, setPreviewAttachment] = useState<AttachmentRecord | null>(null);
 
@@ -275,13 +276,14 @@ export function LedgerPage() {
     },
     onSuccess: () => {
       setActionError(null);
+      setDialogError(null);
       setPayingEntry(null);
       setPayReceiptFile(null);
       setPayNote('');
       invalidateAll();
     },
     onError: (err) => {
-      setActionError(err instanceof Error ? err.message : 'Erro ao registrar pagamento.');
+      setDialogError(err instanceof Error ? err.message : 'Erro ao registrar pagamento.');
     },
   });
 
@@ -308,13 +310,14 @@ export function LedgerPage() {
     },
     onSuccess: () => {
       setActionError(null);
+      setDialogError(null);
       setShowManualForm(false);
       setManualAmountInput('');
       setManualReason('');
       invalidateAll();
     },
     onError: (err) => {
-      setActionError(err instanceof Error ? err.message : 'Erro ao criar lançamento.');
+      setDialogError(err instanceof Error ? err.message : 'Erro ao criar lançamento.');
     },
   });
 
@@ -333,6 +336,7 @@ export function LedgerPage() {
       invalidateAll();
     },
     onError: (err) => {
+      setCancellingEntry(null);
       setActionError(err instanceof Error ? err.message : 'Erro ao cancelar cobrança.');
     },
   });
@@ -354,6 +358,7 @@ export function LedgerPage() {
       invalidateAll();
     },
     onError: (err) => {
+      setReversingEntry(null);
       setActionError(err instanceof Error ? err.message : 'Erro ao estornar.');
     },
   });
@@ -382,6 +387,7 @@ export function LedgerPage() {
       invalidateAll();
     },
     onError: (err) => {
+      setShowUnlockAccounting(false);
       setActionError(err instanceof Error ? err.message : 'Erro ao destravar contabilidade.');
     },
   });
@@ -499,6 +505,7 @@ export function LedgerPage() {
   const openPaymentPanel = (entry: LedgerEntryRow) => {
     const remaining = calculateRemainingCents(entry.amount_cents, entry.paid_cents);
     setActionError(null);
+    setDialogError(null);
     setPayingEntry(entry);
     setPayAmountInput((remaining / 100).toFixed(2).replace('.', ','));
     setPayDate(todayIso);
@@ -561,6 +568,7 @@ export function LedgerPage() {
               className="min-h-11"
               onClick={() => {
                 setActionError(null);
+                setDialogError(null);
                 setShowManualForm(true);
                 setManualDueDate(activePeriod.due_date);
                 if (!manualMemberId && data?.members[0]) {
@@ -778,7 +786,6 @@ export function LedgerPage() {
               placeholder="Ex.: Registro de comprovante recebido em atraso"
             />
           </div>
-          {actionError && <p className="text-xs text-destructive">{actionError}</p>}
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button
               type="button"
@@ -893,7 +900,7 @@ export function LedgerPage() {
             />
           </div>
 
-          {actionError && <p className="text-xs text-destructive sm:col-span-2">{actionError}</p>}
+          {dialogError && <p className="text-xs text-destructive sm:col-span-2">{dialogError}</p>}
 
           <div className="flex flex-col-reverse gap-2 sm:col-span-2 sm:flex-row sm:justify-end">
             <Button type="button" variant="outline" onClick={() => setShowManualForm(false)}>
@@ -984,7 +991,7 @@ export function LedgerPage() {
               />
             </div>
 
-            {actionError && <p className="text-xs text-destructive sm:col-span-2">{actionError}</p>}
+            {dialogError && <p className="text-xs text-destructive sm:col-span-2">{dialogError}</p>}
 
             <div className="flex flex-col-reverse gap-2 sm:col-span-2 sm:flex-row sm:justify-end">
               <Button type="button" variant="outline" onClick={() => setPayingEntry(null)}>
@@ -996,11 +1003,11 @@ export function LedgerPage() {
                 onClick={() => {
                   const cents = parseReaisInputToCents(payAmountInput);
                   if (cents === null || cents <= 0) {
-                    setActionError('Informe um valor de pagamento válido.');
+                    setDialogError('Informe um valor de pagamento válido.');
                     return;
                   }
                   if (!payDate) {
-                    setActionError('Informe a data do pagamento.');
+                    setDialogError('Informe a data do pagamento.');
                     return;
                   }
                   paymentMutation.mutate({
@@ -1044,7 +1051,6 @@ export function LedgerPage() {
               placeholder="Ex.: Cobrança duplicada ou unidade isenta"
             />
           </div>
-          {actionError && <p className="text-xs text-destructive">{actionError}</p>}
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button type="button" variant="outline" onClick={() => setCancellingEntry(null)}>
               Voltar
@@ -1102,8 +1108,6 @@ export function LedgerPage() {
                 </span>
               </label>
             )}
-
-            {actionError && <p className="text-xs text-destructive">{actionError}</p>}
 
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <Button type="button" variant="outline" onClick={() => setReversingEntry(null)}>
@@ -1187,11 +1191,11 @@ export function LedgerPage() {
               ? 'border-l-4 border-l-amber-500 bg-amber-50/30 dark:bg-amber-950/15'
               : isCancelledUnpaid
                 ? 'border-l-4 border-l-slate-400 opacity-80 dark:border-l-slate-600'
-                : isExtra
-                  ? entry.direction === 'credit'
-                    ? 'border-l-4 border-l-emerald-500 bg-emerald-50/25 dark:bg-emerald-950/15'
-                    : 'border-l-4 border-l-sky-500 bg-sky-50/30 dark:bg-sky-950/20'
-                  : undefined;
+                : computedStatus === 'paid'
+                  ? 'border-l-4 border-l-emerald-500 bg-emerald-50/25 dark:bg-emerald-950/15'
+                  : computedStatus === 'overdue'
+                    ? 'border-l-4 border-l-red-500 bg-red-50/25 dark:bg-red-950/15'
+                    : 'border-l-4 border-l-orange-500 bg-orange-50/30 dark:bg-orange-950/15';
 
             return (
               <Card key={entry.id} className={cardAccentClass}>

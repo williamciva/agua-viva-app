@@ -126,6 +126,7 @@ export function ApportionmentTab({
       invalidate();
     },
     onError: (err) => {
+      setShowUnlockForm(false);
       setActionError(err instanceof Error ? err.message : 'Erro ao destravar leituras.');
     },
   });
@@ -277,7 +278,6 @@ export function ApportionmentTab({
               placeholder="Ex.: Correção de leitura digitada incorretamente"
             />
           </div>
-          {actionError && <p className="text-xs text-destructive">{actionError}</p>}
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button type="button" variant="outline" onClick={() => setShowUnlockForm(false)}>
               Cancelar
