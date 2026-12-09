@@ -1304,13 +1304,13 @@ export function LedgerPage() {
                   )}
 
                   {/* Row Actions */}
-                  <div className="flex flex-wrap gap-2 pt-1">
+                  <div className="grid grid-cols-2 gap-2 pt-1 sm:flex sm:flex-wrap">
                     {canPay && (
                       <>
                         <Button
                           type="button"
                           size="sm"
-                          className="min-h-11"
+                          className="min-h-11 w-full justify-center sm:w-auto"
                           disabled={paymentMutation.isPending}
                           onClick={() =>
                             paymentMutation.mutate({
@@ -1323,18 +1323,18 @@ export function LedgerPage() {
                             })
                           }
                         >
-                          <Check className="size-4" />
-                          Quitar ({formatCurrencyBrl(remainingCents)})
+                          <Check className="size-4 shrink-0" />
+                          <span className="truncate">Quitar</span>
                         </Button>
                         <Button
                           type="button"
                           variant="outline"
                           size="sm"
-                          className="min-h-11"
+                          className="min-h-11 w-full justify-center sm:w-auto"
                           onClick={() => openPaymentPanel(entry)}
                         >
-                          <Wallet className="size-4" />
-                          Parcial / Comprovante
+                          <Wallet className="size-4 shrink-0" />
+                          <span className="truncate">Parcial</span>
                         </Button>
                       </>
                     )}
@@ -1344,7 +1344,7 @@ export function LedgerPage() {
                         type="button"
                         variant="outline"
                         size="sm"
-                        className="min-h-11 text-destructive hover:text-destructive"
+                        className="min-h-11 w-full justify-center text-destructive hover:text-destructive sm:w-auto"
                         onClick={() => {
                           setActionError(null);
                           setReversingEntry(null);
@@ -1352,8 +1352,8 @@ export function LedgerPage() {
                           setCancelReason('');
                         }}
                       >
-                        <Ban className="size-4" />
-                        Cancelar cobrança
+                        <Ban className="size-4 shrink-0" />
+                        <span className="truncate">Cancelar</span>
                       </Button>
                     )}
 
@@ -1362,7 +1362,7 @@ export function LedgerPage() {
                         type="button"
                         variant="outline"
                         size="sm"
-                        className="min-h-11 text-destructive hover:text-destructive"
+                        className="min-h-11 w-full justify-center text-destructive hover:text-destructive sm:w-auto"
                         onClick={() => {
                           setActionError(null);
                           setCancellingEntry(null);
@@ -1371,8 +1371,8 @@ export function LedgerPage() {
                           setReopenCharge(entry.type === 'rateio');
                         }}
                       >
-                        <RotateCcw className="size-4" />
-                        Estornar
+                        <RotateCcw className="size-4 shrink-0" />
+                        <span className="truncate">Estornar</span>
                       </Button>
                     )}
 
@@ -1380,22 +1380,29 @@ export function LedgerPage() {
                       <>
                         <Button
                           type="button"
-                          variant="ghost"
+                          variant="outline"
                           size="sm"
-                          className="min-h-11"
+                          className="min-h-11 w-full justify-center sm:w-auto"
                           onClick={() => void copyText(entry.id, whatsappMsg)}
                         >
                           {copiedId === entry.id ? (
-                            <Check className="size-4 text-emerald-600" />
+                            <Check className="size-4 shrink-0 text-emerald-600" />
                           ) : (
-                            <Copy className="size-4" />
+                            <Copy className="size-4 shrink-0" />
                           )}
-                          {copiedId === entry.id ? 'Copiado!' : 'Copiar cobrança'}
+                          <span className="truncate">
+                            {copiedId === entry.id ? 'Copiado!' : 'Copiar'}
+                          </span>
                         </Button>
-                        <Button asChild variant="ghost" size="sm" className="min-h-11">
+                        <Button
+                          asChild
+                          variant="outline"
+                          size="sm"
+                          className="min-h-11 w-full justify-center sm:w-auto"
+                        >
                           <a href={whatsappHref} target="_blank" rel="noopener noreferrer">
-                            <MessageCircle className="size-4" />
-                            WhatsApp
+                            <MessageCircle className="size-4 shrink-0" />
+                            <span className="truncate">WhatsApp</span>
                           </a>
                         </Button>
                       </>

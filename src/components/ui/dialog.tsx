@@ -49,12 +49,12 @@ export function Dialog({
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-[2px]"
       onClick={onClose}
     >
       <div
         className={cn(
-          'flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-border bg-card text-card-foreground shadow-xl sm:rounded-2xl',
+          'flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-xl',
           maxWidthClassName,
         )}
         onClick={(e) => e.stopPropagation()}
@@ -78,9 +78,7 @@ export function Dialog({
           </Button>
         </div>
 
-        <div className="overflow-y-auto px-5 py-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-          {children}
-        </div>
+        <div className="overflow-y-auto px-5 py-4">{children}</div>
       </div>
     </div>,
     document.body,
