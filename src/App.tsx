@@ -10,6 +10,10 @@ import {
   RequireGuest,
   RequirePendingAuth,
 } from '@/features/auth/RouteGuards';
+import { MemberDetailPage } from '@/features/members/MemberDetailPage';
+import { MembersPage } from '@/features/members/MembersPage';
+import { PeriodDetailPage } from '@/features/periods/PeriodDetailPage';
+import { PeriodsPage } from '@/features/periods/PeriodsPage';
 import { UsersPage } from '@/features/users/UsersPage';
 
 export function App() {
@@ -37,26 +41,8 @@ export function App() {
                   />
                 }
               />
-              <Route
-                path="/periodos"
-                element={
-                  <PhasePlaceholderPage
-                    title="Períodos"
-                    description="Gestão de períodos mensais, custos com anexos, leituras de hidrômetros e fechamento do rateio."
-                    phaseLabel="Fase 3"
-                  />
-                }
-              />
-              <Route
-                path="/periodos/:periodId"
-                element={
-                  <PhasePlaceholderPage
-                    title="Detalhe do Período"
-                    description="Abas de Custos, Leituras & Consumo e Prévia/Rateio."
-                    phaseLabel="Fase 3"
-                  />
-                }
-              />
+              <Route path="/periodos" element={<PeriodsPage />} />
+              <Route path="/periodos/:periodId" element={<PeriodDetailPage />} />
               <Route
                 path="/contabilidade"
                 element={
@@ -67,26 +53,8 @@ export function App() {
                   />
                 }
               />
-              <Route
-                path="/socios"
-                element={
-                  <PhasePlaceholderPage
-                    title="Sócios"
-                    description="Cadastro das unidades consumidoras e histórico individual de consumo e pagamentos."
-                    phaseLabel="Fase 3"
-                  />
-                }
-              />
-              <Route
-                path="/socios/:memberId"
-                element={
-                  <PhasePlaceholderPage
-                    title="Histórico do Sócio"
-                    description="Gráfico de consumo, histórico de leituras com fotos auditáveis e extrato financeiro individual."
-                    phaseLabel="Fase 3"
-                  />
-                }
-              />
+              <Route path="/socios" element={<MembersPage />} />
+              <Route path="/socios/:memberId" element={<MemberDetailPage />} />
 
               <Route element={<RequireAdmin />}>
                 <Route path="/admin/usuarios" element={<UsersPage />} />
