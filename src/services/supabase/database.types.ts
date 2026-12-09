@@ -531,6 +531,12 @@ export interface Database {
     };
     Views: Record<string, never>;
     Functions: {
+      check_email_registered: {
+        Args: {
+          p_email: string;
+        };
+        Returns: boolean;
+      };
       admin_update_user_access: {
         Args: {
           p_profile_id: string;

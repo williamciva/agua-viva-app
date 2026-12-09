@@ -147,8 +147,24 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
       if (supabase === null) {
         throw new Error('Supabase não configurado.');
       }
+
+      const normalizedEmail = email.trim().toLowerCase();
+
+      // 1. Pre-check via RPC (covers active, pending, and Google OAuth accounts)
+      const { data: alreadyExists, error: checkError } = await supabase.rpc(
+        'check_email_registered',
+        { p_email: normalizedEmail },
+      );
+
+      if (!checkError && alreadyExists === true) {
+        throw new Error(
+          'Já existe uma conta cadastrada com este e-mail. Tente fazer login ou recuperar sua senha.',
+        );
+      }
+
+      // 2. Perform signup
       const { data, error } = await supabase.auth.signUp({
-        email: email.trim(),
+        email: normalizedEmail,
         password,
         options: {
           data: {
@@ -160,6 +176,14 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
       if (error) {
         throw new Error(translateAuthError(error.message));
       }
+
+      // 3. Fallback detection when Supabase obfuscates duplicate signups (empty identities array)
+      if (Array.isArray(data.user?.identities) && data.user.identities.length === 0) {
+        throw new Error(
+          'Já existe uma conta cadastrada com este e-mail. Tente fazer login ou recuperar sua senha.',
+        );
+      }
+
       return {
         needsEmailConfirmation: data.session === null,
       };
