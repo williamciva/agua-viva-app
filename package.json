@@ -13,7 +13,9 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:rls": "vitest run --config vitest.rls.config.ts",
-    "seed": "tsx scripts/seed.ts"
+    "db:clean": "tsx scripts/clean.ts",
+    "seed": "tsx scripts/seed.ts",
+    "db:reset": "tsx scripts/clean.ts && tsx scripts/seed.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.12",
