@@ -148,9 +148,34 @@ export function LedgerPage() {
 
   const activePeriod = resolvedPeriodId !== 'all' ? (periodsById.get(resolvedPeriodId) ?? null) : null;
 
+  const reversalsByRelatedId = useMemo(() => {
+    const map = new Map<string, LedgerEntryRow[]>();
+    for (const entry of data?.entries ?? []) {
+      if (entry.type === 'reversal' && entry.related_entry_id) {
+        const list = map.get(entry.related_entry_id) ?? [];
+        list.push(entry);
+        map.set(entry.related_entry_id, list);
+      }
+    }
+    return map;
+  }, [data?.entries]);
+
+  const entryIdsSet = useMemo(
+    () => new Set((data?.entries ?? []).map((e) => e.id)),
+    [data?.entries],
+  );
+
   const filteredEntries = useMemo(() => {
     const list = data?.entries ?? [];
     const filtered = list.filter((entry) => {
+      // Group reversal rows inline with their original entry instead of rendering a duplicate card
+      if (
+        entry.type === 'reversal' &&
+        entry.related_entry_id !== null &&
+        entryIdsSet.has(entry.related_entry_id)
+      ) {
+        return false;
+      }
       if (resolvedPeriodId !== 'all' && entry.period_id !== resolvedPeriodId) {
         return false;
       }
@@ -170,13 +195,13 @@ export function LedgerPage() {
       if (statusFilter === 'unpaid' && !['pending', 'partial', 'overdue'].includes(computed)) {
         return false;
       }
-      if (statusFilter === 'paid' && (computed !== 'paid' || entry.type === 'reversal')) {
+      if (statusFilter === 'paid' && computed !== 'paid') {
         return false;
       }
       if (statusFilter === 'overdue' && computed !== 'overdue') {
         return false;
       }
-      if (statusFilter === 'cancelled' && computed !== 'cancelled' && entry.type !== 'reversal') {
+      if (statusFilter === 'cancelled' && computed !== 'cancelled') {
         return false;
       }
       return true;
@@ -200,7 +225,16 @@ export function LedgerPage() {
       }
     });
     return sorted;
-  }, [data?.entries, resolvedPeriodId, selectedMemberId, statusFilter, sortBy, membersById, todayIso]);
+  }, [
+    data?.entries,
+    entryIdsSet,
+    resolvedPeriodId,
+    selectedMemberId,
+    statusFilter,
+    sortBy,
+    membersById,
+    todayIso,
+  ]);
 
   const summary = useMemo(
     () =>
@@ -1207,9 +1241,9 @@ export function LedgerPage() {
                     </div>
                   </div>
 
-                  {/* Payments & receipts */}
-                  {payments.length > 0 && (
-                    <div className="space-y-1.5 rounded-lg border border-border bg-muted/30 p-2.5 text-xs">
+                  {/* Payments, receipts & inline reversal history */}
+                  {(payments.length > 0 || (reversalsByRelatedId.get(entry.id)?.length ?? 0) > 0) && (
+                    <div className="space-y-1.5 rounded-lg border border-border bg-muted/30 p-3 text-xs">
                       {payments.map((pay) => {
                         const receipts = data?.attachmentsByPaymentId.get(pay.id) ?? [];
                         return (
@@ -1218,8 +1252,8 @@ export function LedgerPage() {
                             className="flex flex-wrap items-center justify-between gap-2"
                           >
                             <span>
-                              <CheckCircle2 className="mr-1 inline size-3.5 text-emerald-600" />
-                              Pago <strong>{formatCurrencyBrl(pay.amount_cents)}</strong> em{' '}
+                              <CheckCircle2 className="mr-1 inline size-3.5 text-emerald-600 dark:text-emerald-400" />
+                              Pago <strong className="tabular-nums">{formatCurrencyBrl(pay.amount_cents)}</strong> em{' '}
                               {formatDatePtBr(pay.paid_at)}
                               {pay.method ? ` (${pay.method.toUpperCase()})` : ''}
                             </span>
@@ -1241,6 +1275,20 @@ export function LedgerPage() {
                           </div>
                         );
                       })}
+
+                      {(reversalsByRelatedId.get(entry.id) ?? []).map((rev) => (
+                        <div
+                          key={rev.id}
+                          className="flex flex-wrap items-center justify-between gap-2 text-amber-700 dark:text-amber-300"
+                        >
+                          <span>
+                            <RotateCcw className="mr-1 inline size-3.5" />
+                            Estornado <strong className="tabular-nums">{formatCurrencyBrl(rev.amount_cents)}</strong> em{' '}
+                            {formatDatePtBr(rev.created_at.slice(0, 10))}
+                            {rev.reason ? ` · Motivo: ${rev.reason}` : ''}
+                          </span>
+                        </div>
+                      ))}
                     </div>
                   )}
 

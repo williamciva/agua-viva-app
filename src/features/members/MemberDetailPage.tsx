@@ -142,6 +142,19 @@ export function MemberDetailPage() {
 
   const maxConsumption = Math.max(1, ...data.readings.map((r) => r.consumption_liters));
 
+  const memberEntryIds = new Set(data.ledgerEntries.map((e) => e.id));
+  const reversalsByRelatedId = new Map<string, (typeof data.ledgerEntries)[number][]>();
+  for (const e of data.ledgerEntries) {
+    if (e.type === 'reversal' && e.related_entry_id) {
+      const list = reversalsByRelatedId.get(e.related_entry_id) ?? [];
+      list.push(e);
+      reversalsByRelatedId.set(e.related_entry_id, list);
+    }
+  }
+  const visibleLedgerEntries = data.ledgerEntries.filter(
+    (e) => !(e.type === 'reversal' && e.related_entry_id && memberEntryIds.has(e.related_entry_id)),
+  );
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -331,10 +344,10 @@ export function MemberDetailPage() {
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-2.5">
-          {data.ledgerEntries.length === 0 ? (
+          {visibleLedgerEntries.length === 0 ? (
             <p className="text-sm text-muted-foreground">Nenhum lançamento financeiro registrado.</p>
           ) : (
-            data.ledgerEntries.map((entry) => {
+            visibleLedgerEntries.map((entry) => {
               const computedStatus = computeLedgerStatus(
                 {
                   direction: entry.direction,
@@ -346,54 +359,69 @@ export function MemberDetailPage() {
                 todayIso,
               );
               const remaining = calculateRemainingCents(entry.amount_cents, entry.paid_cents);
+              const entryReversals = reversalsByRelatedId.get(entry.id) ?? [];
 
               return (
                 <div
                   key={entry.id}
-                  className="flex flex-col gap-2 rounded-lg border border-border p-3 sm:flex-row sm:items-center sm:justify-between"
+                  className="space-y-2 rounded-lg border border-border p-3.5"
                 >
-                  <div className="space-y-0.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-medium text-foreground">
-                        {formatPeriodLabel(entry.period_id)}
-                      </span>
-                      <Badge variant="outline">{getLedgerEntryTypeLabel(entry.type)}</Badge>
-                      {entry.type === 'reversal' || entry.direction === 'credit' ? (
-                        <Badge variant="outline">Aplicado</Badge>
-                      ) : (
-                        <Badge
-                          variant={
-                            computedStatus === 'paid'
-                              ? 'success'
-                              : computedStatus === 'overdue'
-                                ? 'destructive'
-                                : computedStatus === 'partial'
-                                  ? 'warning'
-                                  : 'secondary'
-                          }
-                        >
-                          {computedStatus === 'cancelled'
-                            ? entry.paid_cents > 0
-                              ? 'Estornado'
-                              : 'Cancelado'
-                            : getLedgerStatusLabel(computedStatus)}
-                        </Badge>
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium text-foreground">
+                          {formatPeriodLabel(entry.period_id)}
+                        </span>
+                        <Badge variant="outline">{getLedgerEntryTypeLabel(entry.type)}</Badge>
+                        {entry.type === 'reversal' || entry.direction === 'credit' ? (
+                          <Badge variant="outline">Aplicado</Badge>
+                        ) : (
+                          <Badge
+                            variant={
+                              computedStatus === 'paid'
+                                ? 'success'
+                                : computedStatus === 'overdue'
+                                  ? 'destructive'
+                                  : computedStatus === 'partial'
+                                    ? 'warning'
+                                    : 'secondary'
+                            }
+                          >
+                            {computedStatus === 'cancelled'
+                              ? entry.paid_cents > 0
+                                ? 'Estornado'
+                                : 'Cancelado'
+                              : getLedgerStatusLabel(computedStatus)}
+                          </Badge>
+                        )}
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        Vencimento: {formatDatePtBr(entry.due_date)}
+                        {entry.reason ? ` · ${entry.reason}` : ''}
+                      </p>
+                    </div>
+
+                    <div className="text-left sm:text-right">
+                      <p className="text-sm font-bold tabular-nums">
+                        {formatCurrencyBrl(entry.amount_cents)}
+                      </p>
+                      {remaining > 0 && entry.paid_cents > 0 && (
+                        <p className="text-xs tabular-nums text-amber-600 dark:text-amber-400">
+                          Saldo: {formatCurrencyBrl(remaining)}
+                        </p>
                       )}
                     </div>
-                    <p className="text-xs text-muted-foreground">
-                      Vencimento: {formatDatePtBr(entry.due_date)}
-                      {entry.reason ? ` • ${entry.reason}` : ''}
-                    </p>
                   </div>
 
-                  <div className="text-left sm:text-right">
-                    <p className="text-sm font-bold">{formatCurrencyBrl(entry.amount_cents)}</p>
-                    {remaining > 0 && entry.paid_cents > 0 && (
-                      <p className="text-xs text-amber-700">
-                        Saldo: {formatCurrencyBrl(remaining)}
-                      </p>
-                    )}
-                  </div>
+                  {entryReversals.map((rev) => (
+                    <p
+                      key={rev.id}
+                      className="rounded-md bg-muted/40 px-2.5 py-1.5 text-xs text-amber-700 dark:text-amber-300"
+                    >
+                      Estornado em {formatDatePtBr(rev.created_at.slice(0, 10))}
+                      {rev.reason ? ` · Motivo: ${rev.reason}` : ''}
+                    </p>
+                  ))}
                 </div>
               );
             })
