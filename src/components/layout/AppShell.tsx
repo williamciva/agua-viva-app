@@ -11,6 +11,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { NavLink, Outlet } from 'react-router-dom';
+import { ThemeToggle } from '@/components/shared/ThemeToggle';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/features/auth/auth-context';
@@ -124,8 +125,9 @@ export function AppShell() {
           )}
         </nav>
 
-        <div className="border-t border-border p-4">
-          <div className="mb-3 flex items-center justify-between gap-2">
+        <div className="space-y-3 border-t border-border p-4">
+          <ThemeToggle variant="segmented" />
+          <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
               <p className="truncate text-sm font-medium">{profile?.display_name ?? 'Usuário'}</p>
               <p className="truncate text-xs text-muted-foreground">{profile?.email}</p>
@@ -163,7 +165,8 @@ export function AppShell() {
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1">
+            <ThemeToggle variant="compact" />
             <Badge variant={role === 'super_admin' ? 'default' : 'secondary'}>
               {getRoleBadgeLabel(role)}
             </Badge>

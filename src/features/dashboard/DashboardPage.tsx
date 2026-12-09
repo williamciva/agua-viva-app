@@ -54,6 +54,7 @@ import {
   type CostCategory,
 } from '@/domain';
 import { useAuth } from '@/features/auth/auth-context';
+import { useTheme } from '@/features/theme/theme-context';
 import { fetchDashboardData, type DashboardPeriodRow } from './dashboardService';
 
 const CATEGORY_COLORS: Readonly<Record<CostCategory, string>> = {
@@ -89,6 +90,13 @@ function toNumericTooltipValue(value: TooltipRawValue): number {
 
 export function DashboardPage() {
   const { linkedMemberIds } = useAuth();
+  const { resolvedTheme } = useTheme();
+  const isDark = resolvedTheme === 'dark';
+  const gridStroke = isDark ? '#334155' : '#e2e8f0';
+  const axisTickColor = isDark ? '#94a3b8' : '#475569';
+  const tooltipStyle = isDark
+    ? { backgroundColor: '#0f172a', borderColor: '#334155', color: '#f1f5f9', borderRadius: '0.5rem' }
+    : { backgroundColor: '#ffffff', borderColor: '#e2e8f0', color: '#0f172a', borderRadius: '0.5rem' };
   const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
 
   const { data, isLoading, error } = useQuery({
@@ -553,11 +561,12 @@ export function DashboardPage() {
           <CardContent className="h-72">
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart data={monthlySeries} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="label" tick={{ fontSize: 12 }} />
-                <YAxis yAxisId="left" tick={{ fontSize: 11 }} />
-                <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 11 }} />
+                <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
+                <XAxis dataKey="label" tick={{ fontSize: 12, fill: axisTickColor }} />
+                <YAxis yAxisId="left" tick={{ fontSize: 11, fill: axisTickColor }} />
+                <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 11, fill: axisTickColor }} />
                 <Tooltip
+                  contentStyle={tooltipStyle}
                   formatter={(value: TooltipRawValue, name: TooltipRawName) => {
                     const num = toNumericTooltipValue(value);
                     const label = String(name ?? '');
@@ -598,10 +607,11 @@ export function DashboardPage() {
           <CardContent className="h-72">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={monthlySeries} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="label" tick={{ fontSize: 12 }} />
-                <YAxis tick={{ fontSize: 11 }} />
+                <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
+                <XAxis dataKey="label" tick={{ fontSize: 12, fill: axisTickColor }} />
+                <YAxis tick={{ fontSize: 11, fill: axisTickColor }} />
                 <Tooltip
+                  contentStyle={tooltipStyle}
                   formatter={(value: TooltipRawValue) => [
                     `${toNumericTooltipValue(value).toFixed(3).replace('.', ',')} m³`,
                     'Consumo Total',
@@ -656,6 +666,7 @@ export function DashboardPage() {
                     ))}
                   </Pie>
                   <Tooltip
+                    contentStyle={tooltipStyle}
                     formatter={(value: TooltipRawValue, name: TooltipRawName) => [
                       formatCurrencyBrl(Math.round(toNumericTooltipValue(value) * 100)),
                       String(name ?? ''),
@@ -680,10 +691,11 @@ export function DashboardPage() {
                 data={financialByPeriodSeries}
                 margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
               >
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="label" tick={{ fontSize: 12 }} />
-                <YAxis tick={{ fontSize: 11 }} />
+                <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
+                <XAxis dataKey="label" tick={{ fontSize: 12, fill: axisTickColor }} />
+                <YAxis tick={{ fontSize: 11, fill: axisTickColor }} />
                 <Tooltip
+                  contentStyle={tooltipStyle}
                   formatter={(value: TooltipRawValue, name: TooltipRawName) => [
                     formatCurrencyBrl(Math.round(toNumericTooltipValue(value) * 100)),
                     String(name ?? ''),
@@ -728,15 +740,16 @@ export function DashboardPage() {
                 layout="vertical"
                 margin={{ top: 4, right: 20, left: 20, bottom: 4 }}
               >
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis type="number" tick={{ fontSize: 11 }} />
+                <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
+                <XAxis type="number" tick={{ fontSize: 11, fill: axisTickColor }} />
                 <YAxis
                   type="category"
                   dataKey="name"
                   width={118}
-                  tick={{ fontSize: 11 }}
+                  tick={{ fontSize: 11, fill: axisTickColor }}
                 />
                 <Tooltip
+                  contentStyle={tooltipStyle}
                   formatter={(value: TooltipRawValue) => [
                     `${toNumericTooltipValue(value).toFixed(3).replace('.', ',')} m³`,
                     'Consumo',

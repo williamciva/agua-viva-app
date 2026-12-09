@@ -1,5 +1,6 @@
 import { Clock, LogOut, RefreshCw, ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
+import { ThemeToggle } from '@/components/shared/ThemeToggle';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -28,7 +29,10 @@ export function PendingApprovalPage() {
   };
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-background px-4 py-8">
+    <div className="relative flex min-h-dvh items-center justify-center bg-background px-4 py-8">
+      <div className="absolute top-4 right-4">
+        <ThemeToggle variant="segmented" />
+      </div>
       <Card className="w-full max-w-md">
         <CardHeader className="items-center text-center">
           <div className="flex size-14 items-center justify-center rounded-2xl bg-amber-50 text-amber-700 border border-amber-200">

@@ -3,6 +3,7 @@ import { AlertCircle, CheckCircle2, Droplets, KeyRound, Mail, UserPlus } from 'l
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
+import { ThemeToggle } from '@/components/shared/ThemeToggle';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -134,8 +135,11 @@ export function LoginPage() {
   });
 
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center bg-background px-4 py-8">
-      <div className="w-full max-w-md space-y-5">
+    <div className="relative flex min-h-dvh flex-col items-center justify-center bg-background px-4 py-8">
+      <div className="absolute top-4 right-4">
+        <ThemeToggle variant="segmented" />
+      </div>
+      <div className="w-full max-w-md space-y-5 pt-10 sm:pt-0">
         <div className="flex flex-col items-center text-center">
           <div className="flex size-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-sm">
             <Droplets className="size-8" aria-hidden="true" />
