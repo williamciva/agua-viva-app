@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { AttachmentLightbox } from '@/components/shared/AttachmentLightbox';
+import { FilePickerField } from '@/components/shared/FilePickerField';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -981,13 +982,15 @@ export function LedgerPage() {
               />
             </div>
 
-            <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="pay-receipt">Comprovante opcional (Foto ou PDF até 2 MB)</Label>
-              <Input
+            <div className="space-y-2 sm:col-span-2">
+              <Label htmlFor="pay-receipt">Comprovante (opcional)</Label>
+              <FilePickerField
                 id="pay-receipt"
-                type="file"
+                file={payReceiptFile}
                 accept="image/webp,image/jpeg,image/png,application/pdf"
-                onChange={(e) => setPayReceiptFile(e.target.files?.[0] ?? null)}
+                placeholder="Anexar comprovante"
+                helperText="Foto (JPG, PNG, WebP) ou PDF · até 2 MB"
+                onChange={setPayReceiptFile}
               />
             </div>
 

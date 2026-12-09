@@ -88,27 +88,28 @@ export function AttachmentUploader({
   };
 
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="space-y-2.5">
+      <div className="flex flex-wrap items-center gap-2.5">
         {attachments.map((att, idx) => {
           const isPdf = att.mime_type === 'application/pdf';
           return (
             <div
               key={att.id}
-              className="inline-flex items-center gap-1 rounded-lg border border-border bg-muted/40 pl-2 pr-1 py-1 text-xs"
+              className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border bg-muted/40 py-1 pr-1.5 pl-3 text-xs"
             >
               <button
                 type="button"
                 onClick={() => onPreview(att)}
-                className="inline-flex min-h-8 items-center gap-1.5 font-medium text-primary hover:underline cursor-pointer"
+                className="inline-flex min-h-8 items-center gap-2 font-medium text-primary hover:underline cursor-pointer"
               >
                 {isPdf ? (
-                  <FileText className="size-3.5 shrink-0" aria-hidden="true" />
+                  <FileText className="size-4 shrink-0" aria-hidden="true" />
                 ) : (
-                  <Camera className="size-3.5 shrink-0" aria-hidden="true" />
+                  <Camera className="size-4 shrink-0" aria-hidden="true" />
                 )}
-                <span>
-                  {isPdf ? `PDF ${idx + 1}` : `Foto ${idx + 1}`} ({formatFileSizePtBr(att.size_bytes)})
+                <span>{isPdf ? `PDF ${idx + 1}` : `Foto ${idx + 1}`}</span>
+                <span className="text-muted-foreground font-normal">
+                  {formatFileSizePtBr(att.size_bytes)}
                 </span>
               </button>
               {canEdit && (
@@ -117,7 +118,7 @@ export function AttachmentUploader({
                   aria-label="Remover anexo"
                   disabled={busy}
                   onClick={() => void handleDelete(att)}
-                  className="inline-flex size-7 items-center justify-center rounded text-muted-foreground hover:bg-red-50 hover:text-destructive cursor-pointer"
+                  className="inline-flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-red-500/10 hover:text-destructive cursor-pointer"
                 >
                   <Trash2 className="size-3.5" />
                 </button>
@@ -140,7 +141,7 @@ export function AttachmentUploader({
               type="button"
               variant="outline"
               size="sm"
-              className="min-h-11"
+              className="min-h-10 rounded-xl px-3.5"
               disabled={busy}
               onClick={() => inputRef.current?.click()}
             >
@@ -156,6 +157,11 @@ export function AttachmentUploader({
                   ? 'Enviando...'
                   : (buttonLabel ?? (entityType === 'reading' ? 'Foto' : 'Anexar'))}
               </span>
+              {!busy && maxFiles > 1 && (
+                <span className="text-xs text-muted-foreground">
+                  ({attachments.length}/{maxFiles})
+                </span>
+              )}
             </Button>
           </>
         )}
