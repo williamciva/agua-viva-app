@@ -253,24 +253,6 @@ function ReadingMemberCard({
           </div>
         </div>
 
-        {/* Non-blocking atypical consumption / possible leak warning */}
-        {atypicalCheck?.isAtypical && (
-          <div
-            role="status"
-            className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-900"
-          >
-            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600" />
-            <div>
-              <p className="font-semibold">{atypicalCheck.message}</p>
-              <p className="mt-0.5">
-                Média dos últimos {atypicalCheck.sampleCount} meses:{' '}
-                <strong>{formatM3(Math.round(atypicalCheck.averageLiters ?? 0))}</strong>. Você pode
-                corrigir ou salvar normalmente.
-              </p>
-            </div>
-          </div>
-        )}
-
         {/* Lower than previous explicit 3-option confirmation */}
         {showLowerWarning && parsedCurrentLiters !== null && (
           <div
@@ -508,6 +490,24 @@ function ReadingMemberCard({
                 onPreview={onPreviewAttachment}
               />
             )}
+          </div>
+        )}
+
+        {/* Non-blocking atypical consumption / possible leak warning */}
+        {atypicalCheck?.isAtypical && (
+          <div
+            role="status"
+            className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200"
+          >
+            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+            <div>
+              <p className="font-semibold">{atypicalCheck.message}</p>
+              <p className="mt-0.5">
+                Média dos últimos {atypicalCheck.sampleCount} meses:{' '}
+                <strong>{formatM3(Math.round(atypicalCheck.averageLiters ?? 0))}</strong>. Você pode
+                corrigir ou salvar normalmente.
+              </p>
+            </div>
           </div>
         )}
       </CardContent>

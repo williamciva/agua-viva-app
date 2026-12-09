@@ -268,7 +268,7 @@ export function CostsTab({
                     </div>
                   </div>
 
-                  {profile && (
+                  {profile && (canEdit || costAttachments.length > 0) && (
                     <AttachmentUploader
                       periodId={period.id}
                       entityType="cost"

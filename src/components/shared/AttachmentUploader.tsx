@@ -48,6 +48,10 @@ export function AttachmentUploader({
 
   const canAddMore = canEdit && attachments.length < maxFiles;
 
+  if (attachments.length === 0 && !canAddMore && !error) {
+    return null;
+  }
+
   const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = '';
