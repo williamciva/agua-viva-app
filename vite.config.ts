@@ -56,6 +56,7 @@ export default defineConfig({
           react: ['react', 'react-dom', 'react-router-dom'],
           supabase: ['@supabase/supabase-js'],
           query: ['@tanstack/react-query'],
+          recharts: ['recharts'],
         },
       },
     },
